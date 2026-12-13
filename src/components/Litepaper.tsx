@@ -18,14 +18,14 @@ const Litepaper: React.FC = () => {
           <h2>1. Introduction</h2>
           <p>
             Pangs Rally is an immersive racing ecosystem built on the Robinhood chain.
-            Our exclusive <strong>Genesis Collection</strong> of 2,222 unique Racing Pangolins will be
+            Our exclusive <strong>Genesis Collection</strong> of 3,333 unique Racing Pangolins will be
             available to mint directly on our website. These Genesis NFTs are your ultimate ticket to the Pangs Rally universe,
-            granting you access to races, rewards, and future breeding events. The <strong>$PANG token</strong> launches
+            granting you access to races, rewards, and future breeding events. Our <strong>upcoming game token</strong> launches
             after the NFT mints are complete.
           </p>
           <p>
-            <strong>There is no $PANG token yet.</strong> Until we announce the launch on our official channels,
-            any token or contract address presented as $PANG is not ours.
+            <strong>There is no Pangs Rally token yet.</strong> Until we announce the launch on our official channels,
+            any token or contract address presented as ours is not ours.
           </p>
         </section>
 
@@ -48,7 +48,7 @@ const Litepaper: React.FC = () => {
             <h3>Daily Free Races</h3>
             <p>
               Every Genesis Pangolin is entitled to <strong>5 Free Races per day</strong>. During this phase, you can enter 
-              the "Free Room" and compete to earn <strong>$PANG</strong> tokens based on your finishing position. 
+              the "Free Room" and compete to earn <strong>our upcoming token</strong> based on your finishing position. 
               This ensures every holder has a daily opportunity to build their wealth within the ecosystem.
             </p>
           </div>
@@ -56,7 +56,7 @@ const Litepaper: React.FC = () => {
           <div className="lp-card">
             <h3>Premium Racing (Locked)</h3>
             <p>
-              As the ecosystem matures, higher stakes racing rooms will unlock. These rooms will require a <strong>$PANG entry fee</strong>. 
+              As the ecosystem matures, higher stakes racing rooms will unlock. These rooms will require an <strong>entry fee in our upcoming token</strong>. 
               The competitive edge: <strong>90% of the total collected entry fees</strong> are distributed amongst the winners. 
               The remaining 10% is routed to the ecosystem treasury to sustain long term rewards, operations, and development.
             </p>
@@ -66,15 +66,11 @@ const Litepaper: React.FC = () => {
         <div className="divider"></div>
 
         <section className="lp-section">
-          <h2>3. The $PANG Tokenomics</h2>
+          <h2>3. Tokenomics (Coming Soon)</h2>
           <p>
-            The <strong>$PANG</strong> token will be the core of our economy. It launches after the NFT mints;
-            from then on, any future minting will be conducted strictly using $PANG tokens.
+            Our <strong>upcoming game token</strong> will be the core of our economy, and it launches only after the NFT mints.
+            The full tokenomics will be shared on our official channels before launch.
           </p>
-          <ul className="lp-list">
-            <li><strong>Burn Mechanism:</strong> 50% of the $PANG revenue generated from NFT minting will be permanently burned, continually reducing the circulating supply.</li>
-            <li><strong>Prize Pools:</strong> The remaining 50% of minting revenue is directly injected into the Racing Reward Pool to fuel daily free races and seasonal tournaments.</li>
-          </ul>
         </section>
 
         <div className="divider"></div>
@@ -95,7 +91,7 @@ const Litepaper: React.FC = () => {
             to breed them to create an entirely new generation of <strong>Newborn Pangolins</strong>!
           </p>
           <ul className="lp-list">
-            <li>Breeding will cost a designated amount of $PANG.</li>
+            <li>Breeding will cost a set amount of our upcoming token.</li>
             <li>Each Genesis Pangolin has a strict maximum limit of <strong>7 breeding cycles</strong> to prevent overpopulation.</li>
             <li>Newborns will feature unique genetics, traits, and stats inherited from their parents, offering entirely new racing strategies.</li>
           </ul>
@@ -110,7 +106,7 @@ const Litepaper: React.FC = () => {
             <h3>Leveling System</h3>
             <p>
               Your Pangolins aren't static. By participating in races and achieving podium finishes, your NFT will 
-              gain experience. You can then pay a $PANG fee to <strong>Level Up</strong> your Pangolin, permanently 
+              gain experience. You can then pay a fee in our upcoming token to <strong>Level Up</strong> your Pangolin, permanently 
               enhancing its racing capabilities and unlocking higher tier tracks.
             </p>
           </div>
@@ -119,7 +115,7 @@ const Litepaper: React.FC = () => {
             <h3>Seasonal Tournaments & Leaderboards</h3>
             <p>
               Pangs Rally is highly competitive. Soon, the Global Leaderboard will go live. 
-              Top racers dominating the tracks will receive massive airdrops of $PANG and other exclusive rewards 
+              Top racers dominating the tracks will receive massive airdrops of our upcoming token and other exclusive rewards 
               at the end of each Racing Season.
             </p>
           </div>
@@ -134,7 +130,7 @@ const Litepaper: React.FC = () => {
             earn passive income by expanding the racing community.
           </p>
           <ul className="lp-list">
-            <li><strong>Direct Referrals (Tier 1):</strong> Create a custom referral code. When a new player uses your code to breed or spend $PANG in the ecosystem, you receive a direct percentage cut of their fees instantly.</li>
+            <li><strong>Direct Referrals (Tier 1):</strong> Create a custom referral code. When a new player uses your code to breed or spend our upcoming token in the ecosystem, you receive a direct percentage cut of their fees instantly.</li>
             <li><strong>Secondary Referrals (Tier 2):</strong> If the players you invited go on to invite others, you also earn a secondary commission from this extended network's activity, creating a sustainable loop of passive yield.</li>
           </ul>
         </section>

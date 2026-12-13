@@ -398,7 +398,7 @@ function Rules({ data }: { data: CupStatus }) {
   return (
     <p className="cup-fine">
       Every racer has equal stats, so luck decides each race. Cup races use no daily races and give no season points. Ties for the final: most wins, then most second places, then a seeded draw.
-      Team wallets cannot enter. Prizes have no link to $PANG. {data.cup.state !== 'finished' && <>Fingerprint: <code>{data.cup.seedCommit.slice(0, 16)}…</code></>}
+      Team wallets cannot enter. Prizes have no link to any token. {data.cup.state !== 'finished' && <>Fingerprint: <code>{data.cup.seedCommit.slice(0, 16)}…</code></>}
     </p>
   );
 }

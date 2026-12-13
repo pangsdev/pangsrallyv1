@@ -36,7 +36,7 @@ const FAQ = [
   { q: 'Why do I need ETH on Robinhood Chain?', a: 'Minting is a blockchain transaction, and gas is paid in ETH on that chain. Keep a small amount in your wallet before you mint. MetaMask will offer to add the network for you.' },
   { q: 'What does the Beta pass do?', a: 'It unlocks racing in the Beta season, and your racer wears it on the track. It is a test pass: we make no promises about future rewards or value.' },
   { q: 'Can I sell or transfer it?', a: 'It is a normal NFT, so you can. The game checks that your own wallet minted a pass, so buying one does not let someone else in, and invited players still mint their own.' },
-  { q: 'Is there a $PANG token?', a: 'Not yet. $PANG launches only after the NFT mints. Until we announce it on our official channels, anything presented as $PANG is not ours.' },
+  { q: 'Is there a Pangs Rally token?', a: 'Not yet. Our game token launches only after the NFT mints. Until we announce it on our official channels, any token presented as ours is not ours.' },
   { q: 'Where do I find an invite code?', a: 'Follow Pangs Rally on X. We share codes there as places open up. Each code has a limited number of places.' },
 ];
 
@@ -49,8 +49,8 @@ const TRACKS = [
 
 const ROADMAP = [
   { tag: 'Now', title: 'Beta Season', text: 'Invite-only races with a free Beta pass, season points and a public leaderboard.' },
-  { tag: 'Next', title: 'Genesis Mint', text: '2,222 Racing Pangolins, each with its own body, weather and racing stats.' },
-  { tag: 'After the mint', title: '$PANG', text: 'The game token launches only after the NFT mints. There is no token today.' },
+  { tag: 'Next', title: 'Genesis Mint', text: '3,333 Racing Pangolins, each with its own body, weather and racing stats.' },
+  { tag: 'After the mint', title: 'Game Token', text: 'The game token launches only after the NFT mints. There is no token today.' },
   { tag: 'Later', title: 'The Laboratory', text: 'Breeding opens, and a new generation of pangolins joins the track.' },
 ];
 
