@@ -21,7 +21,7 @@ export const POINTS_BY_POSITION = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
  *  FIELD_SIZE seats are taken, then starts this long later so the players can gather. The next room opens at once. */
 export const ROOM_FULL_COUNTDOWN_SECONDS = 300;
 /** Tracks open during the Beta season. */
-export const TEST_TERRAINS = ['Forest', 'Desert', 'Snow'];
+export const TEST_TERRAINS = ['Forest', 'Desert'];
 const TEST_STATS: RacerStats = { speed: 50, burst: 50, endurance: 50 };
 /**
  * Only collection tokens 1–10 have public artwork (public/nft-images); the rest stays private until
