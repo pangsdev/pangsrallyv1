@@ -281,7 +281,7 @@
 .ld-faq details p { color: var(--text-muted); padding: 0 2rem 1.1rem 0; }
 
 /* ---------- Tracks ---------- */
-.ld-tracks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; }
+.ld-tracks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; }
 .ld-track {
   position: relative;
   min-height: 300px;

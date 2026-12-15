@@ -827,8 +827,9 @@ function App() {
   const mockCategories = [
     { id: 'cat1', name: 'Class 5', terrain: 'Forest', icon: '🌲', entry: 'Free', prize: 'Season points', color: '#b8ce55', bgClass: 'bg-forest' },
     { id: 'cat2', name: 'Class 4', terrain: 'Desert', icon: '🏜️', entry: 'Free', prize: 'Season points', color: '#e67e22', bgClass: 'bg-desert' },
-    { id: 'cat3', name: 'Class 3', terrain: 'Volcanic', icon: '🌋', entry: 'Locked', prize: 'Coming soon', color: '#e74c3c', bgClass: 'bg-volcanic' },
-    { id: 'cat4', name: 'Class 2', terrain: 'Midnight', icon: '🌙', entry: 'Locked', prize: 'Coming soon', color: '#9b59b6', bgClass: 'bg-midnight' },
+    { id: 'cat5', name: 'Class 3', terrain: 'Snow', icon: '❄️', entry: 'Free', prize: 'Season points', color: '#7fd3ff', bgClass: 'bg-snow' },
+    { id: 'cat3', name: 'Class 2', terrain: 'Volcanic', icon: '🌋', entry: 'Locked', prize: 'Coming soon', color: '#e74c3c', bgClass: 'bg-volcanic' },
+    { id: 'cat4', name: 'Class 1', terrain: 'Midnight', icon: '🌙', entry: 'Locked', prize: 'Coming soon', color: '#9b59b6', bgClass: 'bg-midnight' },
   ];
 
   /* ---------------------------------------------------------------- */

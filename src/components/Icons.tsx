@@ -22,6 +22,7 @@ const TRACK_ART: Record<string, string> = {
   Desert: '/desert_track.webp',
   Volcanic: '/volcanic_track.webp',
   Midnight: '/midnight_track.webp',
+  Snow: '/snow_track.webp',
 };
 
 /** Round badge cut from the track's own ground art. */

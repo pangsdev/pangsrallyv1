@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import {
-  Application, Assets, Container, Graphics, MeshPlane, Rectangle, Sprite, Text, TilingSprite, Texture, FillGradient,
+  Application, Assets, BlurFilter, ColorMatrixFilter, Container, Graphics, MeshPlane, Rectangle, Sprite, Text, TilingSprite, Texture, FillGradient,
 } from 'pixi.js';
 import seedrandom from 'seedrandom';
 import type { RaceSimulation, RacerSim } from './simulation';
@@ -42,6 +42,10 @@ const SKY_FRAC = 0.24;         // share of the view height used by the sky/horiz
 const INTRO_DISTANCE = 170;    // racers jog in from this far left of the start line
 const INTRO_DURATION = 1.15;
 const BARE_BODY_FRAC = 0.509;  // a pangolin's body height / artwork canvas height (228 of 448 px in the cut-out)
+/** Depth: the far lane is drawn (1 - DEPTH) tall and the near one (1 + DEPTH), racers scale with their lane. */
+const DEPTH = 0.16;
+/** starting stalls: how far behind and ahead of a racer's feet, in lane heights */
+const GATE_BACK = 1.15, GATE_FRONT = 1.05;
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -112,12 +116,29 @@ function patchTexture(seed: string): Texture {
   return Texture.from(canvas);
 }
 
+/** Soft round light or shadow: a radial fade from the centre, drawn once on a canvas. */
+function radialTexture(size: number, stops: [number, string][]): Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  for (const [o, c] of stops) g.addColorStop(o, c);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  return Texture.from(canvas);
+}
+
 function softCircleTexture(app: Application, radius = 16): Texture {
   const g = new Graphics();
   for (let i = 4; i >= 1; i--) {
     g.circle(radius, radius, (radius * i) / 4).fill({ color: 0xffffff, alpha: 0.22 });
   }
   return app.renderer.generateTexture(g);
+}
+
+interface Confetti {
+  node: Graphics;
+  vx: number; vy: number; spin: number; flutter: number; life: number;
 }
 
 interface Particle {
@@ -137,7 +158,10 @@ interface Ambient {
 interface RacerView {
   sim: RacerSim;
   root: Container;
-  shadow: Graphics;
+  shadow: Sprite;
+  /** lane height / average lane height (depth) */
+  depth: number;
+  spotlight: Sprite;
   open: MeshPlane | null;
   rig: Rig | null;
   openBBox: BBox | null;
@@ -232,6 +256,8 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
       const ballTex: Record<string, Texture | null> = {};
       Object.keys(BALL_SPRITES).forEach((k, i) => { ballTex[k] = ballTexList[i]; });
       const dustTex = softCircleTexture(a, 14);
+      const shadowTex = radialTexture(128, [[0, 'rgba(0,0,0,0.62)'], [0.55, 'rgba(0,0,0,0.3)'], [1, 'rgba(0,0,0,0)']]);
+      const lightTex = radialTexture(256, [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,0.45)'], [1, 'rgba(255,255,255,0)']]);
 
       /* ---------- scene graph ---------- */
       const sky = new Graphics();
@@ -244,21 +270,45 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
       const world = new Container();         // parallax 1
       const groundLayer = new Container();   // screen space, texture scrolls
       const laneLayer = new Graphics();
+      const paintLayer = new Container();    // lane numbers painted on the course
       const decorBack = new Container();
       const buntingLayer = new Container();
       const racerLayer = new Container();
       racerLayer.sortableChildren = true;
       const particleLayer = new Container();
       const decorFront = new Container();
+      const confettiLayer = new Container();
+      const frontAmbient = new Container(); // falling snow, in front of the course (screen space)
+      const lightLayer = new Container();   // sunlight wash over the scene (screen space)
       const vignette = new Graphics();
+      const flash = new Graphics();          // the photo-finish flash
 
-      a.stage.addChild(sky, celestial, farLayer, cloudLayer, treelineLayer, midLayer, ambientLayer, world, vignette);
-      world.addChild(groundLayer, laneLayer, decorBack, buntingLayer, racerLayer, particleLayer, decorFront);
+      a.stage.addChild(sky, celestial, farLayer, cloudLayer, treelineLayer, midLayer, ambientLayer, world, frontAmbient, lightLayer, vignette, flash);
+      world.addChild(groundLayer, laneLayer, paintLayer, decorBack, buntingLayer, racerLayer, particleLayer, decorFront, confettiLayer);
+
+      // Depth of field: the far scenery and the near rail go soft, so the eye stays on the racers.
+      const soft = (strength: number) => new BlurFilter({ strength, quality: 2 });
+      farLayer.filters = [soft(1.6)];
+      cloudLayer.filters = [soft(1)];
+      treelineLayer.filters = [soft(1.2)];
+      midLayer.filters = [soft(0.8)];
+      decorFront.filters = [soft(2.2)];
+      // A light grade over the whole frame: a touch more contrast and colour, like a broadcast camera.
+      const grade = new ColorMatrixFilter();
+      grade.contrast(0.08, false);
+      grade.saturate(0.1, true);
+      a.stage.filters = [grade];
 
       let ground: TilingSprite | null = null;
       let groundDetail: TilingSprite | null = null;
       let groundPatches: TilingSprite | null = null;
       let roadTop = 0, roadBottom = 0, laneH = 0, viewW = 0, viewH = 0, horizon = 0;
+      /** top edge and height of each lane, far (0) to near: lanes grow toward the camera */
+      let laneTops: number[] = [], laneHs: number[] = [];
+      const gateDoors: { node: Graphics; lane: number }[] = [];
+      let gateOpenAt = -1;
+      const confetti: Confetti[] = [];
+      let winnerAt = -1;
       const worldLength = START_X + sim.totalDistance * PX_PER_M + FINISH_PAD;
       const finishX = START_X + sim.totalDistance * PX_PER_M;
       let camX = 0;
@@ -362,6 +412,28 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
           colorStops: [{ offset: 0, color: 'rgba(0,0,0,0)' }, { offset: 1, color: 'rgba(0,0,0,0.28)' }],
         });
         vignette.rect(viewW - 70, 0, 70, viewH).fill(r);
+      };
+
+      /** Sunlight (or moonlight) falling across the scene from the sky, plus a cool shade in the far corner. */
+      const drawLight = () => {
+        lightLayer.removeChildren();
+        const sx = viewW * theme.sun.x, sy = horizon * theme.sun.y;
+        const night = !!theme.stars || theme.id === 'volcanic';
+        const wash = new Sprite(lightTex);
+        wash.anchor.set(0.5);
+        wash.tint = theme.sun.glow;
+        wash.blendMode = night ? 'add' : 'screen';
+        wash.width = viewW * 1.5; wash.height = viewH * 1.7;
+        wash.x = sx; wash.y = sy + viewH * 0.18;
+        wash.alpha = night ? 0.14 : 0.3;
+        lightLayer.addChild(wash);
+        const shade_ = new Sprite(lightTex);
+        shade_.anchor.set(0.5);
+        shade_.tint = 0x000000;
+        shade_.width = viewW * 1.1; shade_.height = viewH * 1.1;
+        shade_.x = viewW - sx; shade_.y = viewH * 1.05;
+        shade_.alpha = 0.18;
+        lightLayer.addChild(shade_);
       };
 
       /* ============================ DISTANCE ============================ */
@@ -468,6 +540,12 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
           g.poly([x, top, x - w * s, bottom, x + w * s, bottom]).fill(color);
           g.poly([x, top, x, bottom, x + w * s, bottom]).fill(dark);
           g.poly([x, top, x - w * s * 0.35, bottom - (bottom - top) * 0.25, x - w * s * 0.2, bottom - (bottom - top) * 0.1]).fill({ color: light, alpha: 0.35 });
+          if (theme.snowy) {
+            // snow lying on each tier: a cap at the tip and a drift along the lower edge
+            const k = 0.42;
+            g.poly([x, top, x - w * s * k, top + (bottom - top) * k, x + w * s * k * 0.8, top + (bottom - top) * k * 0.9]).fill({ color: 0xf6faff, alpha: 0.95 });
+            g.poly([x - w * s, bottom, x - w * s * 0.55, bottom - 3.2 * s, x, bottom - 1.5 * s, x + w * s * 0.5, bottom - 3 * s, x + w * s, bottom]).fill({ color: 0xeaf2fb, alpha: 0.9 });
+          }
           void _h;
         }
       };
@@ -528,8 +606,24 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
 
       const buildAmbient = () => {
         ambientLayer.removeChildren();
+        frontAmbient.removeChildren();
         ambients.length = 0;
         const rng = seedrandom(`ambient:${theme.id}`);
+        if (theme.ambient === 'snow') {
+          // Flakes fall in front of the course; the few big near ones are soft and quick.
+          for (let i = 0; i < 90; i++) {
+            const near = i >= 78;
+            const sp = new Sprite(dustTex);
+            sp.anchor.set(0.5);
+            sp.tint = theme.ambientColors[i % theme.ambientColors.length];
+            sp.scale.set(near ? 0.55 + rng() * 0.35 : 0.1 + rng() * 0.2);
+            sp.alpha = near ? 0.55 : 0.6 + rng() * 0.35;
+            const fall = near ? 120 + rng() * 60 : 28 + rng() * 40;
+            frontAmbient.addChild(sp);
+            ambients.push({ node: sp, x: rng() * viewW, y: rng() * viewH, vx: -(fall * 0.45), vy: fall, phase: rng() * TAU, speed: 0.6 + rng(), amp: near ? 6 : 12 });
+          }
+          return;
+        }
         const count = theme.ambient === 'fireflies' ? 26 : theme.ambient === 'embers' ? 30 : 20;
         for (let i = 0; i < count; i++) {
           let node: Container;
@@ -592,7 +686,7 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
         shade_.rect(0, roadTop, viewW + 4, roadBottom - roadTop).fill({ color: 0x000000, alpha: theme.roadShade });
         for (let i = 0; i < sim.racers.length; i++) {
           if (i % 2 === 0) continue;
-          shade_.rect(0, roadTop + laneH * i, viewW + 4, laneH).fill({ color: 0xffffff, alpha: 0.05 });
+          shade_.rect(0, laneTops[i], viewW + 4, laneHs[i]).fill({ color: 0xffffff, alpha: 0.05 });
         }
         // inner shadow cast by the fence along the top edge
         const sh = new FillGradient({
@@ -621,11 +715,17 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
           // Mown turf: wide light and dark bands across the course.
           for (let x = 0; x < worldLength; x += 360) laneLayer.rect(x, roadTop, 180, roadBottom - roadTop).fill({ color: 0xffffff, alpha: 0.05 });
         }
+        // The racing line: each lane is worn a little darker where the racers run.
+        for (let i = 0; i < sim.racers.length; i++) {
+          const h = laneHs[i];
+          // on snow the racing line is a packed blue-grey rut
+          laneLayer.rect(0, laneTops[i] + h * 0.6, worldLength, h * 0.34).fill(theme.id === 'snow' ? { color: 0x6f93b8, alpha: 0.13 } : { color: 0x000000, alpha: 0.06 });
+        }
+        // Painted lane lines, solid, thicker toward the camera.
         for (let i = 1; i < sim.racers.length; i++) {
-          const y = roadTop + laneH * i;
-          for (let x = 0; x < worldLength; x += 64) {
-            laneLayer.rect(x, y - 1, 40, 2).fill({ color: theme.laneLine, alpha: theme.laneLineAlpha });
-          }
+          const y = laneTops[i];
+          const w = 1 + (laneHs[i] / laneH) * 0.8;
+          laneLayer.rect(0, y - w / 2, worldLength, w).fill({ color: theme.laneLine, alpha: theme.laneLineAlpha * 0.8 });
         }
         // Kerbs along both edges of the course.
         const kerb = 44;
@@ -653,6 +753,82 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
           const x = START_X + m * PX_PER_M;
           laneLayer.rect(x - 1, roadTop + 2, 2, roadBottom - roadTop - 4).fill({ color: 0xffffff, alpha: 0.1 });
         }
+        // a soft glow along the finish line
+        laneLayer.rect(finishX - 26, roadTop, 26, roadBottom - roadTop).fill({ color: 0xffffff, alpha: 0.06 });
+        laneLayer.rect(finishX + 36, roadTop, 26, roadBottom - roadTop).fill({ color: 0xffffff, alpha: 0.06 });
+
+        // Lane numbers painted on the course, just out of the stalls.
+        paintLayer.removeChildren();
+        const paint = theme.id === 'snow' ? 0x4f7398 : 0xffffff;
+        for (let i = 0; i < sim.racers.length; i++) {
+          const h = laneHs[i];
+          const t = new Text({ text: String(i + 1), style: { fontFamily: 'Outfit, Inter, sans-serif', fontSize: Math.round(h * 0.62), fontWeight: '900', fill: paint } });
+          t.anchor.set(0.5); t.resolution = 2;
+          t.alpha = theme.id === 'snow' ? 0.32 : 0.26;
+          t.x = START_X + h * 2.6; t.y = laneTops[i] + h * 0.52;
+          t.skew.x = -0.18;
+          paintLayer.addChild(t);
+        }
+      };
+
+      /**
+       * Starting stalls. Each wall between two lanes sits between those racers in the draw order
+       * (zIndex lane - 0.5), so a racer stands inside its stall. The front doors swing open at the start.
+       */
+      const gateParts: Container[] = [];
+      const buildGate = () => {
+        for (const p of gateParts) p.destroy({ children: true });
+        gateParts.length = 0;
+        gateDoors.length = 0;
+        const n = sim.racers.length;
+        const steel = 0xd9dce6, rail = 0x6b55e8;
+        for (let b = 0; b <= n; b++) {
+          const lane = Math.min(b, n - 1);
+          const h = laneHs[lane];
+          const y = b < n ? laneTops[b] : roadBottom;
+          const back = START_X - GATE_BACK * h, front = START_X + GATE_FRONT * h;
+          // open rails, not a solid wall: the racer stays in view inside its stall
+          const wallH = h * 0.3;
+          const g = new Graphics();
+          g.rect(back, y - 1.5, front - back, 3).fill({ color: 0x000000, alpha: 0.28 });
+          g.roundRect(back, y - wallH - 2, front - back, 4, 2).fill(rail);
+          g.rect(back, y - wallH - 2, front - back, 1.5).fill(0xc9bcff);
+          for (const px of [back, front]) {
+            g.rect(px - 2.5, y - wallH - 8, 5, wallH + 8).fill(steel);
+            g.rect(px - 2.5, y - wallH - 8, 1.5, wallH + 8).fill(0xffffff);
+          }
+          g.zIndex = b - 0.5;
+          racerLayer.addChild(g);
+          gateParts.push(g);
+        }
+        for (let i = 0; i < n; i++) {
+          const h = laneHs[i];
+          const front = START_X + GATE_FRONT * h;
+          // the door, hinged at the top of the stall
+          const door = new Graphics();
+          const top = laneTops[i] + h * 0.08;
+          door.rect(-3, 0, 6, h * 0.8).fill(0xffd166);
+          for (let k = 1; k < 4; k++) door.rect(-3, (h * 0.8 * k) / 4, 6, 2).fill(0x8a5a00);
+          door.x = front; door.y = top;
+          door.zIndex = i + 0.45;
+          racerLayer.addChild(door);
+          gateParts.push(door);
+          gateDoors.push({ node: door, lane: i });
+          // number plate on the front post
+          const plate = new Container();
+          const pg = new Graphics();
+          const ps = Math.round(h * 0.42);
+          pg.roundRect(0, 0, ps, ps, 4).fill(0xffffff);
+          pg.roundRect(0, 0, ps, ps, 4).stroke({ color: 0x14122a, width: 1.5 });
+          const pt = new Text({ text: String(i + 1), style: { fontFamily: 'Outfit, Inter, sans-serif', fontSize: Math.round(ps * 0.72), fontWeight: '900', fill: 0x14122a } });
+          pt.anchor.set(0.5); pt.resolution = 2; pt.x = ps / 2; pt.y = ps / 2;
+          plate.addChild(pg, pt);
+          plate.x = front + 5; plate.y = laneTops[i] + h * 0.12;
+          plate.zIndex = i + 0.46;
+          racerLayer.addChild(plate);
+          gateParts.push(plate);
+        }
+        if (gateOpenAt >= 0) for (const d of gateDoors) d.node.visible = false;
       };
 
       /** Start / finish gantry: stands behind the boards, so nothing crosses the lanes. */
@@ -719,6 +895,7 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
         for (let x = cx - half; x <= cx + half + 1; x += blockW) g.rect(x - 2, top - 2, 4, foot - top + 2).fill(0xc8cad2);
         g.poly([cx - half - 14, top - 2, cx + half + 14, top - 2, cx + half - 10, top - 18, cx - half + 10, top - 18]).fill(roof);
         g.poly([cx - half - 14, top - 2, cx + half + 14, top - 2, cx + half + 12, top + 3, cx - half - 12, top + 3]).fill(shade(roof, 0.6));
+        if (theme.snowy) g.poly([cx - half + 10, top - 18, cx + half - 10, top - 18, cx + half - 4, top - 12, cx - half + 4, top - 12]).fill(0xf6faff);
         for (let x = cx - half + 30; x < cx + half; x += 90) {
           g.rect(x - 1, top - 34, 2, 18).fill(0xc8cad2);
           g.poly([x + 1, top - 34, x + 17, top - 29, x + 1, top - 24]).fill(theme.bunting[Math.floor(rng() * theme.bunting.length)]);
@@ -828,7 +1005,8 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
         for (let m = 50; m < sim.totalDistance; m += 50) {
           const x = START_X + m * PX_PER_M;
           const sign = new Graphics();
-          sign.rect(x - 1.5, roadTop - 82, 3, 34).fill(0xd8dae2);
+          // a red and white distance pole
+          for (let k = 0; k < 6; k++) sign.rect(x - 2, roadTop - 82 + k * 6, 4, 6).fill(k % 2 ? 0xd8342a : 0xf4f4f0);
           sign.roundRect(x - 22, roadTop - 102, 44, 22, 4).fill(0x141226);
           sign.roundRect(x - 22, roadTop - 102, 44, 22, 4).stroke({ color: 0xffd166, alpha: 0.7, width: 1.5 });
           decorBack.addChild(sign);
@@ -875,7 +1053,29 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
           }
         }
         for (let x = 0; x < worldLength; x += 30 + rng() * 50) tuftAt(front, x, roadBottom + 6, 1 + rng() * 0.6, shade(theme.decorColors[0], 1.15));
+        if (theme.snowy) for (let x = 0; x < worldLength; x += 50 + rng() * 70) front.ellipse(x, roadBottom + 16, 26 + rng() * 30, 9).fill(0xf4f8fd);
+        // the near running rail, close to the camera (soft, like the bushes)
+        const nearRailY = roadBottom + 15;
+        for (let x = 30; x < worldLength; x += 74) {
+          front.rect(x - 3, nearRailY, 6, viewH - nearRailY + 4).fill(shade(theme.rail, 0.78));
+          front.rect(x - 3, nearRailY, 2, viewH - nearRailY + 4).fill(theme.rail);
+        }
+        front.roundRect(0, nearRailY - 3, worldLength, 6, 3).fill(theme.rail);
+        front.rect(0, nearRailY + 3, worldLength, 2).fill({ color: 0x000000, alpha: 0.25 });
         decorFront.addChild(front);
+
+        // Photo-finish post on the near rail: red and white, with the round judge's disc.
+        // (On the far side it would cover the trackside boards.)
+        const post = (y: number, tall: number, into: Container) => {
+          const g = new Graphics();
+          const x = finishX + 18;
+          for (let k = 0; k * 8 < tall; k++) g.rect(x - 3.5, y - tall + k * 8, 7, Math.min(8, tall - k * 8)).fill(k % 2 ? 0xd8342a : 0xffffff);
+          g.circle(x, y - tall - 9, 11).fill(0xd8342a);
+          g.circle(x, y - tall - 9, 7).fill(0xffffff);
+          g.circle(x, y - tall - 9, 3).fill(0xd8342a);
+          into.addChild(g);
+        };
+        post(viewH + 6, viewH - nearRailY + 18, decorFront);
       };
 
       /* ============================= RACERS ============================= */
@@ -886,8 +1086,18 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
           const root = new Container();
           root.zIndex = i;
           const accent = BODY_ACCENT[r.body] ?? 0xffffff;
+          const depth = laneHs[i] / laneH;
 
-          const shadow = new Graphics();
+          // the winner stands in a pool of gold light after the finish
+          const spotlight = new Sprite(lightTex);
+          spotlight.anchor.set(0.5);
+          spotlight.tint = 0xffd54a;
+          spotlight.blendMode = 'add';
+          spotlight.visible = false;
+          root.addChild(spotlight);
+
+          const shadow = new Sprite(shadowTex);
+          shadow.anchor.set(0.5);
           root.addChild(shadow);
 
           const speedLines = new Graphics();
@@ -899,7 +1109,7 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
             root.addChild(youRing);
           }
 
-          const ballRadius = laneH * 0.46;
+          const ballRadius = laneH * 0.46 * depth;
           const bt = ballTex[r.body] ?? ballTex.Brown;
           const ball = new Sprite(bt ?? Texture.WHITE);
           ball.anchor.set(0.5);
@@ -919,7 +1129,7 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
             openBBox = art.bbox;
             // pivot at the feet (bottom centre of the opaque pixels)
             open.pivot.set(art.bbox.x + art.bbox.w / 2, art.bbox.y + art.bbox.h);
-            const targetH = laneH * 1.02;            // body height on screen (a hint of overlap into the lane above is fine)
+            const targetH = laneH * 1.02 * depth;    // body height on screen (a hint of overlap into the lane above is fine)
             // Scale by the artwork canvas, not by the opaque bounding box: hats, halos and crowns make the
             // box taller, which used to shrink those pangolins' bodies by up to 20% next to bare ones.
             openBaseScale = targetH / (BARE_BODY_FRAC * art.texture.height);
@@ -951,11 +1161,12 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
 
           racerLayer.addChild(root);
           views.push({
-            sim: r, root, shadow, open, rig, openBBox, openBaseScale, ball, speedLines, tag, tagW: w, posBadge, posText, youRing,
+            sim: r, root, shadow, depth, spotlight, open, rig, openBBox, openBaseScale, ball, speedLines, tag, tagW: w, posBadge, posText, youRing,
             laneIndex: i, lastX: START_X - INTRO_DISTANCE, rollAngle: 0, dustTimer: 0, lastPos: i + 1, settleX: null, finishAt: 0, ballRadius,
             stride: i * 0.37, strideHz: 0, gait: 0, introAt: elapsed,
           });
         });
+        buildGate();
       };
 
       const layout = () => {
@@ -965,12 +1176,17 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
         horizon = Math.round(viewH * SKY_FRAC);
         roadTop = horizon + 46;
         roadBottom = viewH - 34;
-        laneH = (roadBottom - roadTop) / sim.racers.length;
-        drawSky(); drawCelestial(); drawVignette();
+        const n = sim.racers.length;
+        laneH = (roadBottom - roadTop) / n;
+        laneHs = Array.from({ length: n }, (_, i) => laneH * (1 - DEPTH + (2 * DEPTH * i) / Math.max(1, n - 1)));
+        laneTops = [];
+        for (let i = 0, y = roadTop; i < n; y += laneHs[i], i++) laneTops.push(y);
+        drawSky(); drawCelestial(); drawVignette(); drawLight();
         buildFarLayer(); buildClouds(); buildTreeline(); buildMidLayer(); buildAmbient();
         buildGround(); buildLanes(); buildTracksideDecor();
         // Racers appear only once their artwork is ready; building them earlier showed ball placeholders that were then swapped out.
         if (avatarArt) buildRacers();
+        else buildGate();
       };
       layout();
       a.renderer.on('resize', layout);
@@ -1035,6 +1251,8 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
           } else if (theme.ambient === 'leaves') {
             am.node.x = am.x + wob; am.node.y = am.y;
             am.node.rotation += dt * 1.5;
+          } else if (theme.ambient === 'snow') {
+            am.node.x = am.x + wob; am.node.y = am.y;
           } else {
             am.node.x = am.x; am.node.y = am.y + wob * 0.4;
             if (theme.ambient === 'embers') am.node.alpha = 0.4 + Math.max(0, Math.sin(am.phase * 2)) * 0.6;
@@ -1050,7 +1268,7 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
         const r = v.sim;
         const dist = sim.renderDistance(r, alpha);
         let x = START_X + dist * PX_PER_M;
-        const laneBaseY = roadTop + laneH * (v.laneIndex + 0.84);
+        const laneBaseY = laneTops[v.laneIndex] + laneHs[v.laneIndex] * 0.84;
 
         // walk-in before the start
         let introMove = 0;
@@ -1184,11 +1402,19 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
         v.ball.y = -v.ballRadius * ballScale * ballSy - bounce;
 
         // shadow
-        v.shadow.clear();
         const isOpen = !!v.open && openAlpha > 0.5;
         const bodyHalfW = isOpen && v.openBBox ? lerp((v.openBBox.w * v.openBaseScale) / 2, v.ballRadius, curl) : v.ballRadius;
         const shW = bodyHalfW * (1.05 - bounce / 80);
-        v.shadow.ellipse(0, 2, shW, shW * (isOpen ? 0.22 : 0.3)).fill({ color: 0x000000, alpha: 0.28 - bounce / 140 });
+        // soft contact shadow, cast a little back and away from the light
+        v.shadow.width = shW * 2.5; v.shadow.height = shW * (isOpen ? 0.62 : 0.78);
+        v.shadow.x = -bodyHalfW * 0.08; v.shadow.y = 2;
+        v.shadow.alpha = clamp(0.8 - bounce / 50, 0.3, 0.8);
+        if (r.phase === 'finished' && r.position === 1) {
+          const glow = clamp((elapsed - v.finishAt - 0.4) / 0.6, 0, 1);
+          v.spotlight.visible = glow > 0;
+          v.spotlight.width = bodyHalfW * (4.6 + Math.sin(elapsed * 2.4) * 0.25); v.spotlight.height = v.spotlight.width * 0.36;
+          v.spotlight.y = 2; v.spotlight.alpha = 0.55 * glow;
+        }
 
         // speed lines on bursts
         v.speedLines.clear();
@@ -1234,6 +1460,60 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
         }
       };
 
+      /* ---------- finish: flash and confetti ---------- */
+      const celebrate = () => {
+        winnerAt = elapsed;
+        const rng = seedrandom(`confetti:${sim.racers.map(r => r.id).join()}`);
+        const colors = [0xffd54a, 0xff5e5e, 0x5ec8ff, 0x7cfc9a, 0xff9ddb, 0xffffff, 0xb9a8ff];
+        for (let i = 0; i < 150; i++) {
+          const g = new Graphics();
+          const w = 4 + rng() * 5, h = 7 + rng() * 6;
+          g.rect(-w / 2, -h / 2, w, h).fill(colors[Math.floor(rng() * colors.length)]);
+          const fromLeft = i % 2 === 0;
+          g.x = finishX + (fromLeft ? -260 : 280) + (rng() - 0.5) * 80;
+          g.y = roadTop - 120 + rng() * 40;
+          g.rotation = rng() * TAU;
+          confettiLayer.addChild(g);
+          confetti.push({
+            node: g,
+            vx: (fromLeft ? 1 : -1) * (120 + rng() * 260),
+            vy: -(160 + rng() * 260),
+            spin: (rng() - 0.5) * 14, flutter: rng() * TAU, life: 0,
+          });
+        }
+      };
+      const updateFinish = (dt: number) => {
+        // the stall doors swing up as the race starts
+        if (sim.started && gateOpenAt < 0) gateOpenAt = elapsed;
+        if (gateOpenAt >= 0) {
+          const k = clamp((elapsed - gateOpenAt) / 0.28, 0, 1);
+          for (const d of gateDoors) {
+            d.node.scale.y = 1 - easeOutCubic(k) * 0.92;
+            d.node.visible = k < 1;
+          }
+        }
+        if (winnerAt < 0 && sim.racers.some(r => r.phase === 'finished')) celebrate();
+        flash.clear();
+        if (winnerAt >= 0) {
+          const f = 1 - clamp((elapsed - winnerAt) / 0.35, 0, 1);
+          if (f > 0) flash.rect(0, 0, viewW, viewH).fill({ color: 0xffffff, alpha: 0.32 * f * f });
+        }
+        for (let i = confetti.length - 1; i >= 0; i--) {
+          const c = confetti[i];
+          c.life += dt;
+          if (c.life > 4.5 || c.node.y > viewH + 40) { c.node.destroy(); confetti.splice(i, 1); continue; }
+          c.vy += 380 * dt;
+          c.vx *= 1 - dt * 1.4;
+          c.vy = Math.min(c.vy, 150);
+          c.flutter += dt * 9;
+          c.node.x += (c.vx + Math.sin(c.flutter) * 40) * dt;
+          c.node.y += c.vy * dt;
+          c.node.rotation += c.spin * dt;
+          c.node.scale.x = Math.cos(c.flutter);
+          if (c.life > 3.6) c.node.alpha = 1 - (c.life - 3.6) / 0.9;
+        }
+      };
+
       /* ---------- camera ---------- */
       const updateCamera = (dt: number, alpha: number) => {
         let lead = 0;
@@ -1264,6 +1544,7 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
         updateScenery(dt);
         for (const v of views) updateRacer(v, dt, alpha);
         updateParticles(dt);
+        updateFinish(dt);
         tickAcc += dt;
         if (tickAcc >= 0.125) { tickAcc = 0; onTickRef.current?.(sim); }
       });

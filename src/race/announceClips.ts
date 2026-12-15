@@ -15,7 +15,7 @@
 export const CLIP_BASE = '/audio/announcer';
 export const CLIP_MANIFEST = `${CLIP_BASE}/manifest.json`;
 
-export const BAKED_TRACKS = ['Forest', 'Desert', 'Volcanic', 'Midnight'] as const;
+export const BAKED_TRACKS = ['Forest', 'Desert', 'Volcanic', 'Midnight', 'Snow'] as const;
 export const MAX_NUMBER = 10;
 export const BURST_VARIANTS = 4;
 

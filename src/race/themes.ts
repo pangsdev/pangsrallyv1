@@ -27,7 +27,7 @@ export interface TrackTheme {
   /** cloud tint (null = no clouds) */
   cloud: number | null;
   /** ambient drifting particles */
-  ambient: 'leaves' | 'sand' | 'embers' | 'fireflies';
+  ambient: 'leaves' | 'sand' | 'embers' | 'fireflies' | 'snow';
   ambientColors: number[];
   /** fence + bunting colours */
   fence: number;
@@ -40,6 +40,8 @@ export interface TrackTheme {
   bunting: number[];
   ember?: number;
   stars?: boolean;
+  /** snow on the trees, stand roofs and far peaks */
+  snowy?: boolean;
   hudAccent: string;
 }
 
@@ -50,7 +52,7 @@ export const THEMES: Record<string, TrackTheme> = {
     skyBottom: 0xdcefc9,
     groundTexture: '/forest_track.webp',
     groundColor: 0x4f8a3a,
-    groundCalm: 0.62,
+    groundCalm: 0.5,
     roadShade: 0.22,
     laneLine: 0xffffff,
     laneLineAlpha: 0.3,
@@ -158,6 +160,36 @@ export const THEMES: Record<string, TrackTheme> = {
     bunting: [0x9fb3ff, 0xff9ddb, 0xcfff7a],
     stars: true,
     hudAccent: '#9b59b6',
+  },
+  snow: {
+    id: 'snow',
+    skyTop: 0x7fa9cf,
+    skyBottom: 0xe8f0f7,
+    groundTexture: '/snow_track.webp',
+    groundColor: 0xeaf2f9,
+    groundCalm: 0.12,
+    roadShade: 0.0,
+    laneLine: 0x6f93b8,
+    laneLineAlpha: 0.32,
+    edgeColor: 0x8fa7bf,
+    farHills: [0xc4d4e4, 0xa9bfd5, 0x8aa5bf],
+    treeline: 0x46677a,
+    decor: 'pines',
+    decorColors: [0x2c5a4c, 0x23503f, 0x356a58, 0x1d4436],
+    trunk: 0x4a3428,
+    dust: 0xffffff,
+    dustAlpha: 0.8,
+    sun: { color: 0xfffbea, glow: 0xdbe9ff, x: 0.8, y: 0.3, rays: true },
+    cloud: 0xf6f9ff,
+    ambient: 'snow',
+    ambientColors: [0xffffff, 0xeef5ff],
+    fence: 0x6f8aa3,
+    boardShade: 0.08,
+    rail: 0xffffff,
+    kerb: [0xd8342a, 0xf7f9fc],
+    bunting: [0xd8342a, 0xffffff, 0x4fb3ff, 0xffd54a],
+    snowy: true,
+    hudAccent: '#7fd3ff',
   },
 };
 
