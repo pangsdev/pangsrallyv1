@@ -42,7 +42,7 @@ const FAQ = [
 
 const TRACKS = [
   { name: 'Forest', img: '/forest_track.webp', live: true, text: 'Soft grass and a fast, straight run.' },
-  { name: 'Desert', img: '/desert_track.webp', live: false, text: 'Heat haze and shifting sand.' },
+  { name: 'Desert', img: '/desert_track.webp', live: true, text: 'Heat haze and shifting sand.' },
   { name: 'Volcanic', img: '/volcanic_track.webp', live: false, text: 'Ash, embers and hard black rock.' },
   { name: 'Midnight', img: '/midnight_track.webp', live: false, text: 'Racing by moonlight on frozen ground.' },
 ];
@@ -187,7 +187,7 @@ export default function Landing({ signedIn, signingIn, onJoin, onRally, onVision
           <div className="ld-head">
             <span className="ld-eyebrow">Tracks</span>
             <h2>Four worlds to race through.</h2>
-            <p>Each track favours a different Weather Adaptation. The Forest is open for the Beta season; the rest unlock later.</p>
+            <p>Each track favours a different Weather Adaptation. Forest and Desert are open for the Beta season; the rest unlock later.</p>
           </div>
           <div className="ld-tracks">
             {TRACKS.map(t => (

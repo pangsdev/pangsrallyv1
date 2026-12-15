@@ -122,7 +122,7 @@ ok('login with a real wallet signature');
   }
   ok('browser replay of seed + field matches the server result; points match the table');
 
-  assert.equal((await call('bot-race', { terrain: 'Desert' }, aliceToken)).status, 400);
+  assert.equal((await call('bot-race', { terrain: 'Volcanic' }, aliceToken)).status, 400);
   ok('locked tracks are refused');
 
   clock += 24 * 3600_000;

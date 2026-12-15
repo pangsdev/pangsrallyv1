@@ -94,7 +94,7 @@ Server-authoritative: the browser never decides results or points.
 
 **Racer motion** (`src/race/racerRig.ts`, Nov 2026): one flat image on a 26×20 mesh. All 11 arts share the same base, so the four paws sit at fixed canvas fractions and each leg is its own mesh region. Four-beat walk blends into a gallop by real speed; stride rate follows ground speed, with a quick minimum cadence in the gallop (`cadence`) so it reads as running. Curl bends the body along its spine into a ring over the ball sprite; uncurl is the reverse. Render-only: `simulation.ts` is untouched, so results and replays do not change. `HeroRunner.tsx` (landing, Online card) still has the older simple motion.
 
-**Themes** (`themes.ts`): Forest / Desert / Volcanic / Midnight all exist (sky, sun/moon, decor, ground webp, particles). **Lobby locks Class 4/3/2** (`entry: 'Locked'` in `App.tsx` `mockCategories`). Only Forest is playable from UI. Midnight could map to collection trait `Snow` if unlocked.
+**Themes** (`themes.ts`): Forest / Desert / Volcanic / Midnight all exist (sky, sun/moon, decor, ground webp, particles). **Forest and Desert are open** (Desert since 15 Dec 2026): `TEST_TERRAINS` in `src/race/testSeason.ts` (server) + `entry` in `App.tsx` `mockCategories` (lobby) + `live` in `Landing.tsx` `TRACKS`; change all three, then redeploy `test-season`. Class 3/2 (Volcanic, Midnight) stay `Locked`. Midnight is a starry night track, not snow: the Genesis trait `Snow` has no track yet (a Snow track is a planned addition). Rico's line-up clip exists for all four tracks.
 
 **NFTs in bot race**: selected wallet NFT (or guest) uses its image + Body + traits. Beta Pass → Gold + `/beta-pass-nft.png`. Guest → `nft-images/1.webp` + rainbow ball, stats 15/15/15. Bots use `token-index.json` (1000 tokens) + `/nft-images/{id}.webp`.
 
@@ -141,7 +141,7 @@ Server-authoritative: the browser never decides results or points.
 | Area | State |
 |---|---|
 | **Old room code** | `OnlineRaceRoom.tsx` / `BotRaceRoom.tsx` are no longer imported (replaced by `OnlineRoom` / `RaceRoom`); safe to delete. |
-| **Other maps** | Visuals ready, UI locked. |
+| **Other maps** | Volcanic and Midnight: visuals ready, UI locked. No Snow track yet. |
 | **Legacy live-race** in `App.tsx` | Old CSS race still exists (`live-race` view). Dead-ish room-browser path. |
 | **Breeding / laboratory** | UI “Coming Soon”. |
 | **Genesis mint** | Button locked. |

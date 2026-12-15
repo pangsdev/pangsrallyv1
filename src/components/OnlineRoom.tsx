@@ -31,8 +31,10 @@ const clock = (ms: number) => {
  * player leaves this page; the result and points stay in My Races.
  */
 export default function OnlineRoom({ categoryInfo, playerWallet, raceId, onBack, onFinished }: Props) {
-  const terrain: string = categoryInfo?.terrain || 'Forest';
   const [room, setRoom] = useState<PublicRace | null>(null);
+  // A room opened from its link (/room/<id>) comes with the default track: the room's own track wins.
+  const pickedTerrain: string = categoryInfo?.terrain || 'Forest';
+  const terrain: string = room?.terrain || pickedTerrain;
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   /** server clock minus browser clock, so the countdown matches the server */
@@ -51,7 +53,7 @@ export default function OnlineRoom({ categoryInfo, playerWallet, raceId, onBack,
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // StrictMode runs this twice; join only once.
-    joined.current ??= raceId ? testSeason.onlineStatus(raceId) : testSeason.onlineJoin(terrain);
+    joined.current ??= raceId ? testSeason.onlineStatus(raceId) : testSeason.onlineJoin(pickedTerrain);
 
     const apply = (res: { race: PublicRace; serverTime: string }) => {
       skew.current = Date.parse(res.serverTime) - Date.now();
@@ -77,7 +79,7 @@ export default function OnlineRoom({ categoryInfo, playerWallet, raceId, onBack,
 
     const tick = setInterval(() => setNow(Date.now()), 250);
     return () => { stopped = true; clearTimeout(timer); clearInterval(tick); };
-  }, [raceId, terrain]);
+  }, [raceId, pickedTerrain]);
 
   if (room?.status === 'finished') {
     return (
