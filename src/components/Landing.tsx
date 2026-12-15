@@ -25,7 +25,7 @@ const STEPS = [
 ];
 
 const BETA_STEPS = [
-  { n: '1', title: 'Get an invite code', text: 'The Beta season is invite-only while we test. The team and community share codes on X.' },
+  { n: '1', title: 'Get an invite code', text: 'The Beta season is invite-only while we test. The team shares codes on X, and every racer has a link for friends.' },
   { n: '2', title: 'Connect MetaMask', text: 'Sign a free message to prove the wallet is yours. No gas, and no funds move.' },
   { n: '3', title: 'Claim your Beta pass', text: 'Mint the free Beta NFT on Robinhood Chain. You pay only the network gas. One per wallet.' },
   { n: '4', title: 'Race', text: `Run up to ${DAILY_RACE_LIMIT} races a day against bots or other players and climb the leaderboard.` },

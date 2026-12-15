@@ -154,6 +154,11 @@ export interface ProfileStatus extends PlayerStatus {
   };
 }
 
+/** The racer's personal invite link. open: the season takes new wallets without a code, so there is no link. */
+export type PlayerInvite =
+  | { open: true }
+  | { open: false; code: string; places: number; used: number; joined: number; raced: number; badge: number };
+
 export interface HistoryRow {
   raceId: string;
   kind: 'bot' | 'online';
@@ -576,6 +581,8 @@ export const testSeason = {
   race: (raceId: string) => call<{ race: PublicRace }>('race', { raceId }),
   history: () => call<{ races: HistoryRow[] }>('history'),
   profile: () => call<ProfileStatus>('profile'),
+  /** Your own invite link (made on first ask; needs the Beta pass). */
+  invite: () => call<PlayerInvite>('invite'),
   /** players: the top 100; total: every racer on the board. */
   /** One page (25 racers) of the season board, from the cache. */
   leaderboard: (page = 1) => publicCall<{ players: LeaderboardPlayer[]; total?: number; page?: number; pages?: number; pageSize?: number }>('leaderboard', { page }),

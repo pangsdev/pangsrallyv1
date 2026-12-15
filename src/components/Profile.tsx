@@ -5,6 +5,7 @@ import { BETA_RACER_ART, POINTS_BY_POSITION, USERNAME_MAX, checkUsername, shortW
 import { RaceHistoryList } from './SeasonPages';
 import { FlagIcon } from './Icons';
 import { SeasonCard, StreakCard } from './Badges';
+import InviteCard from './InviteCard';
 import './profile.css';
 
 interface Props {
@@ -94,6 +95,8 @@ export default function Profile({ signedIn, signingIn, onSignIn, onReplay, onOpe
         {profile.racerNumber !== null && <SeasonCard number={profile.racerNumber} />}
         <StreakCard streak={profile.streak} resetsAt={profile.resetsAt} onGoRace={onGoRace} />
       </div>
+
+      <InviteCard onMintBeta={onMintBeta} />
 
       <div className="pf-grid">
         <article className="pf-card">

@@ -11,7 +11,7 @@ import {
   DAILY_RACE_LIMIT, FIELD_SIZE, ROOM_FULL_COUNTDOWN_SECONDS, TEST_TERRAINS,
   buildTestField, checkUsername, pointsFor, predictionPointsFor, runTestRace, shortWallet, signInMessage,
   type TestRacer, type TestRaceResult,
-  streakFor,
+  streakFor, INVITE_PLACES, scoutBadgeFor,
 } from './race/testSeason.ts';
 import { cupLeave, cupRegister, cupStatus, type CupEntryRow, type CupRow, ensureWeeklyCup } from './cup.ts';
 import { rallyLeave, rallyPlacings, rallyRegister, rallyStatus, type RallyBoardRow, type RallyDayRow, type RallyEntryRow } from './rally.ts';
@@ -93,6 +93,12 @@ export interface Store {
   racerNumber(wallet: string, before: Date | null): Promise<number | null>;
   /** Every racer's place in sign-up order, by wallet, without those who joined at or after `before`. */
   racerNumbers(before: Date | null): Promise<Record<string, number>>;
+  /** The wallet's own invite code (personal link), or null before it has one. */
+  playerInvite(wallet: string): Promise<{ code: string; uses: number; maxUses: number } | null>;
+  /** Gives the wallet its own code; 'conflict' when the code exists or the wallet already has one. */
+  createPlayerInvite(wallet: string, code: string, places: number, now: Date): Promise<'ok' | 'conflict'>;
+  /** Players who joined with this code, and how many of them have finished a race. */
+  invitedRacers(code: string): Promise<{ joined: number; raced: number }>;
   /** True when the code exists and is active but all its places are taken (so "full" can be told apart from "wrong"). */
   inviteIsFull(code: string): Promise<boolean>;
   /** Cached "this wallet minted its Beta pass" flag, so the chain is asked only until it is true. */
@@ -274,6 +280,7 @@ export async function handle(deps: Deps, action: string, body: Record<string, un
       case 'rally': return ok(await rallyStatus(deps, token));
       case 'rally-register': return ok(await rallyRegister(deps, token));
       case 'rally-leave': return ok(await rallyLeave(deps, token));
+      case 'invite': return ok(await playerInvite(deps, await requireWallet(deps, token)));
       case 'beta-voucher': return ok(await betaVoucher(deps, await requireWallet(deps, token)));
       default: throw new HttpError(404, 'unknown_action', 'Unknown action.');
     }
@@ -313,7 +320,7 @@ async function login(deps: Deps, body: Record<string, unknown>) {
     if (!code) throw new HttpError(403, 'invite_required', 'The Beta season is invite-only. Enter your invite code to join.');
     if (await deps.store.joinWithInvite(wallet, code) === 'invalid') {
       if (await deps.store.inviteIsFull(code)) {
-        throw new HttpError(403, 'invite_full', 'This invite code has no places left. All its spots are taken, so nothing is wrong on your side. Ask the Pangs Rally team for a new code.');
+        throw new HttpError(403, 'invite_full', 'This invite code has no places left. All its spots are taken, so nothing is wrong on your side. Ask the friend who shared it, or the Pangs Rally team, for a new code.');
       }
       throw new HttpError(403, 'invite_invalid', 'This invite code is not valid or has no places left.');
     }
@@ -398,6 +405,31 @@ export async function requireBeta(deps: Deps, wallet: string) {
   if (!(await betaMinted(deps, wallet))) {
     throw new HttpError(403, 'beta_required', 'Mint your free Beta pass to start racing. It costs only gas.');
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Personal invite links                                               */
+/* ------------------------------------------------------------------ */
+
+/** No 0/O or 1/I, so a code read out loud or typed by hand comes out right. */
+const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/** The racer's own invite link: made on first ask, INVITE_PLACES places, Scout badges for friends who race. */
+async function playerInvite(deps: Deps, wallet: string) {
+  if (!deps.inviteRequired) return { open: true as const };
+  let mine = await deps.store.playerInvite(wallet);
+  if (!mine) {
+    await requireBeta(deps, wallet);
+    for (let tries = 0; tries < 5 && !mine; tries++) {
+      const hex = deps.randomHex(6);
+      const code = 'PANG-' + Array.from({ length: 6 }, (_, i) => INVITE_ALPHABET[parseInt(hex.slice(i * 2, i * 2 + 2), 16) % INVITE_ALPHABET.length]).join('');
+      await deps.store.createPlayerInvite(wallet, code, INVITE_PLACES, deps.now());
+      mine = await deps.store.playerInvite(wallet);
+    }
+    if (!mine) throw new Error('could not create an invite code');
+  }
+  const { joined, raced } = await deps.store.invitedRacers(mine.code);
+  return { open: false as const, code: mine.code, places: mine.maxUses, used: mine.uses, joined, raced, badge: scoutBadgeFor(raced) };
 }
 
 async function betaVoucher(deps: Deps, wallet: string) {

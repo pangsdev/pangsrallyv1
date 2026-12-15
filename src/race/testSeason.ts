@@ -123,6 +123,21 @@ export interface Streak {
   badge: number;
 }
 
+/** Personal invite links: every Beta racer can bring this many friends into the invite-only season. */
+export const INVITE_PLACES = 5;
+
+/** Scout badges: friends who joined with your link and ran at least one race. Cosmetic, no points or prizes. */
+export const SCOUT_BADGES = [
+  { friends: 1, name: 'Scout' },
+  { friends: 3, name: 'Pathfinder' },
+  { friends: 5, name: 'Trailblazer' },
+] as const;
+
+/** Friends needed for the highest Scout badge earned, 0 for none. */
+export function scoutBadgeFor(racers: number): number {
+  return SCOUT_BADGES.reduce((top, b) => (racers >= b.friends ? b.friends : top), 0);
+}
+
 /** Given to every wallet that joins during the Beta season, with its place in sign-up order. Closed once the season ends. */
 export const SEASON_BADGE_NAME = 'Early Pangolin';
 

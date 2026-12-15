@@ -69,6 +69,24 @@ export function createSupabaseStore(db: SupabaseClient): Store {
       const row = must(await db.from('test_invite_codes').select('uses, max_uses, active').eq('code', code).maybeSingle()) as { uses: number; max_uses: number; active: boolean } | null;
       return !!row && row.active && row.uses >= row.max_uses;
     },
+    async playerInvite(wallet) {
+      const row = must(await db.from('test_invite_codes').select('code, uses, max_uses').eq('owner_wallet', wallet).maybeSingle()) as { code: string; uses: number; max_uses: number } | null;
+      return row && { code: row.code, uses: row.uses, maxUses: row.max_uses };
+    },
+    async createPlayerInvite(wallet, code, places, now) {
+      const res = await db.from('test_invite_codes').insert({ code, max_uses: places, owner_wallet: wallet, note: 'player link', created_at: now.toISOString() });
+      if (res.error?.code === UNIQUE_VIOLATION) return 'conflict';
+      if (res.error) throw new Error(res.error.message);
+      return 'ok';
+    },
+    async invitedRacers(code) {
+      const wallets = (must(await db.from('test_players').select('wallet').eq('invite_code', code).limit(200)) as { wallet: string }[]).map(r => r.wallet);
+      if (!wallets.length) return { joined: 0, raced: 0 };
+      // One tiny read per friend (a link has a handful of places), not every race they ran.
+      const raced = await Promise.all(wallets.map(async w =>
+        (must(await db.from('test_race_entries').select('wallet').eq('wallet', w).not('position', 'is', null).limit(1)) as unknown[]).length > 0));
+      return { joined: wallets.length, raced: raced.filter(Boolean).length };
+    },
     async getBetaMinted(wallet) {
       const row = must(await db.from('test_players').select('beta_minted_at').eq('wallet', wallet).maybeSingle()) as { beta_minted_at: string | null } | null;
       return !!row?.beta_minted_at;

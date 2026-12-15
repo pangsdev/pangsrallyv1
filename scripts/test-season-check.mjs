@@ -12,7 +12,7 @@ import { Wallet, verifyMessage } from 'ethers';
 import { handle, signInMessage } from '../supabase/functions/test-season/core.ts';
 import { createMemoryStore } from '../supabase/functions/test-season/memoryStore.ts';
 import { createBetaGate } from '../supabase/functions/test-season/beta.ts';
-import { runTestRace, DAILY_RACE_LIMIT, FIELD_SIZE, ROOM_FULL_COUNTDOWN_SECONDS, POINTS_BY_POSITION } from '../supabase/functions/test-season/race/testSeason.ts';
+import { runTestRace, INVITE_PLACES, scoutBadgeFor, DAILY_RACE_LIMIT, FIELD_SIZE, ROOM_FULL_COUNTDOWN_SECONDS, POINTS_BY_POSITION } from '../supabase/functions/test-season/race/testSeason.ts';
 
 let clock = Date.parse('2026-11-02T12:00:00Z');
 const owner = Wallet.createRandom();
@@ -96,6 +96,32 @@ ok('login with a real wallet signature');
   assert.equal((await login(Wallet.createRandom())).status === 200, false);
   assert.equal((await login(owner)).status, 200);
   ok('the owner wallet needs no code');
+}
+
+// --- personal invite links ---------------------------------------------------
+{
+  const host = Wallet.createRandom();
+  const hostToken = await signIn(host);
+  const first = (await call('invite', {}, hostToken)).body;
+  assert.match(first.code, /^PANG-[A-HJ-NP-Z2-9]{6}$/);
+  assert.equal(first.places, INVITE_PLACES);
+  assert.equal(first.raced, 0);
+  assert.equal((await call('invite', {}, hostToken)).body.code, first.code, 'the same link every time');
+  ok('every racer gets one personal invite link');
+
+  const friends = Array.from({ length: INVITE_PLACES + 1 }, () => Wallet.createRandom());
+  const tokens = [];
+  for (const f of friends.slice(0, INVITE_PLACES)) tokens.push(await signIn(f, first.code.toLowerCase()));
+  const extra = signInMessage(friends[INVITE_PLACES].address, new Date(clock).toISOString());
+  const full = await call('login', { address: friends[INVITE_PLACES].address, message: extra, signature: await friends[INVITE_PLACES].signMessage(extra), inviteCode: first.code });
+  assert.equal(full.body.error, 'invite_full');
+  ok(`a personal link lets exactly ${INVITE_PLACES} friends in`);
+
+  for (const t of tokens.slice(0, 3)) assert.equal((await call('bot-race', { terrain: 'Forest' }, t)).status, 200);
+  const after = (await call('invite', {}, hostToken)).body;
+  assert.deepEqual([after.used, after.joined, after.raced, after.badge], [INVITE_PLACES, INVITE_PLACES, 3, scoutBadgeFor(3)]);
+  assert.equal(scoutBadgeFor(3), 3);
+  ok('Scout badges count friends who joined and raced');
 }
 
 // --- bot races + daily limit ----------------------------------------------

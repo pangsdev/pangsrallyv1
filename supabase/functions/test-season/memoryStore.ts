@@ -11,7 +11,9 @@ import { pointsFor } from './race/testSeason.ts';
 
 /** `invites`: code → places, e.g. { 'DEV-RALLY': 1000 } so dev sign-in works. */
 export function createMemoryStore(invites: Record<string, number> = {}): Store {
-  const codes = new Map(Object.entries(invites).map(([code, max]) => [code, { max, uses: 0 }]));
+  const codes = new Map<string, { max: number; uses: number; owner?: string }>(Object.entries(invites).map(([code, max]) => [code, { max, uses: 0 }]));
+  /** wallet → the code it joined with */
+  const joinedWith = new Map<string, string>();
   const betaMinted = new Set<string>();
   const sessions = new Map<string, { wallet: string; expiresAt: number }>();
   const players = new Map<string, { created: string; lastSeen: string }>();
@@ -49,6 +51,7 @@ export function createMemoryStore(invites: Record<string, number> = {}): Store {
       c.uses++;
       const now = new Date().toISOString();
       players.set(wallet, { created: now, lastSeen: now });
+      joinedWith.set(wallet, code);
       return 'joined';
     },
     async raceDays(wallets) {
@@ -71,6 +74,19 @@ export function createMemoryStore(invites: Record<string, number> = {}): Store {
     async inviteIsFull(code) {
       const c = codes.get(code);
       return !!c && c.uses >= c.max;
+    },
+    async playerInvite(wallet) {
+      for (const [code, c] of codes) if (c.owner === wallet) return { code, uses: c.uses, maxUses: c.max };
+      return null;
+    },
+    async createPlayerInvite(wallet, code, places) {
+      if (codes.has(code) || [...codes.values()].some(c => c.owner === wallet)) return 'conflict';
+      codes.set(code, { max: places, uses: 0, owner: wallet });
+      return 'ok';
+    },
+    async invitedRacers(code) {
+      const wallets = [...joinedWith].filter(([, c]) => c === code).map(([w]) => w);
+      return { joined: wallets.length, raced: wallets.filter(w => entries.some(e => e.wallet === w && e.position !== null)).length };
     },
     async getBetaMinted(wallet) {
       return betaMinted.has(wallet);
