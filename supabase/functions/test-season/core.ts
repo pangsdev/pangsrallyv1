@@ -11,7 +11,7 @@ import {
   DAILY_RACE_LIMIT, FIELD_SIZE, ROOM_FULL_COUNTDOWN_SECONDS, TEST_TERRAINS,
   buildTestField, checkUsername, pointsFor, predictionPointsFor, runTestRace, shortWallet, signInMessage,
   type TestRacer, type TestRaceResult,
-  streakFor, INVITE_PLACES, scoutBadgeFor,
+  streakFor, PLAYER_INVITE_USES, scoutBadgeFor,
 } from './race/testSeason.ts';
 import { cupLeave, cupRegister, cupStatus, type CupEntryRow, type CupRow, ensureWeeklyCup } from './cup.ts';
 import { rallyLeave, rallyPlacings, rallyRegister, rallyStatus, type RallyBoardRow, type RallyDayRow, type RallyEntryRow } from './rally.ts';
@@ -414,7 +414,7 @@ export async function requireBeta(deps: Deps, wallet: string) {
 /** No 0/O or 1/I, so a code read out loud or typed by hand comes out right. */
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-/** The racer's own invite link: made on first ask, INVITE_PLACES places, Scout badges for friends who race. */
+/** The racer's own invite link: made on first ask, no limit on friends, Scout badges for friends who race. */
 async function playerInvite(deps: Deps, wallet: string) {
   if (!deps.inviteRequired) return { open: true as const };
   let mine = await deps.store.playerInvite(wallet);
@@ -423,13 +423,13 @@ async function playerInvite(deps: Deps, wallet: string) {
     for (let tries = 0; tries < 5 && !mine; tries++) {
       const hex = deps.randomHex(6);
       const code = 'PANG-' + Array.from({ length: 6 }, (_, i) => INVITE_ALPHABET[parseInt(hex.slice(i * 2, i * 2 + 2), 16) % INVITE_ALPHABET.length]).join('');
-      await deps.store.createPlayerInvite(wallet, code, INVITE_PLACES, deps.now());
+      await deps.store.createPlayerInvite(wallet, code, PLAYER_INVITE_USES, deps.now());
       mine = await deps.store.playerInvite(wallet);
     }
     if (!mine) throw new Error('could not create an invite code');
   }
   const { joined, raced } = await deps.store.invitedRacers(mine.code);
-  return { open: false as const, code: mine.code, places: mine.maxUses, used: mine.uses, joined, raced, badge: scoutBadgeFor(raced) };
+  return { open: false as const, code: mine.code, joined, raced, badge: scoutBadgeFor(raced) };
 }
 
 async function betaVoucher(deps: Deps, wallet: string) {

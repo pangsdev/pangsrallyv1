@@ -59,7 +59,6 @@ export default function InviteCard({ onMintBeta }: { onMintBeta: () => void }) {
   if (invite?.open || error?.code === 'unknown_action') return null;
 
   const link = invite && !invite.open ? `https://pangsrally.com/?invite=${invite.code}` : '';
-  const left = invite && !invite.open ? invite.places - invite.used : 0;
   const raced = invite && !invite.open ? invite.raced : 0;
   const next = SCOUT_BADGES.find(b => b.friends > raced);
   const tweet = `Racing Pangolins in the Pangs Rally Beta Season 🏁 It's invite-only, and I've got a spot for you:`;
@@ -74,7 +73,7 @@ export default function InviteCard({ onMintBeta }: { onMintBeta: () => void }) {
         <div className="inv-text">
           <span className="bdg-eyebrow">Invite friends</span>
           <h3>Bring your crew</h3>
-          <p>The Beta Season is invite-only. Your link lets <b>{invite && !invite.open ? invite.places : 5}</b> friends in. Each friend who joins and runs a race moves you toward the Scout badges.</p>
+          <p>The Beta Season is invite-only, but your link has <b>no limit</b>: share it with as many friends as you like. Each friend who joins and runs a race moves you toward the Scout badges.</p>
         </div>
         {error ? (
           <div className="inv-link">
@@ -91,16 +90,13 @@ export default function InviteCard({ onMintBeta }: { onMintBeta: () => void }) {
           <div className="inv-link">
             <div className="inv-code">
               <code title={link}>{invite.code}</code>
-              <button className="btn btn-primary" onClick={copy} disabled={left <= 0}>{copied ? 'Copied!' : 'Copy link'}</button>
+              <button className="btn btn-primary" onClick={copy}>{copied ? 'Copied!' : 'Copy link'}</button>
               <a className="btn btn-outline" href={`https://x.com/intent/post?text=${encodeURIComponent(tweet)}&url=${encodeURIComponent(link)}`} target="_blank" rel="noopener noreferrer">Share on X</a>
             </div>
-            <div className="inv-places" aria-label={`${invite.used} of ${invite.places} places used`}>
-              {Array.from({ length: invite.places }, (_, i) => <span key={i} className={i < raced ? 'raced' : i < invite.used ? 'joined' : ''} />)}
+            <div className="inv-stats">
+              <div><strong>{invite.joined}</strong><span>{invite.joined === 1 ? 'friend joined' : 'friends joined'}</span></div>
+              <div><strong>{raced}</strong><span>raced</span></div>
             </div>
-            <small>
-              {left > 0 ? `${left} of ${invite.places} places left` : 'All places taken'}
-              {' · '}{invite.joined} joined · {raced} raced
-            </small>
           </div>
         )}
       </div>

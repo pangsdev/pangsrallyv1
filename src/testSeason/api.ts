@@ -157,7 +157,7 @@ export interface ProfileStatus extends PlayerStatus {
 /** The racer's personal invite link. open: the season takes new wallets without a code, so there is no link. */
 export type PlayerInvite =
   | { open: true }
-  | { open: false; code: string; places: number; used: number; joined: number; raced: number; badge: number };
+  | { open: false; code: string; joined: number; raced: number; badge: number };
 
 export interface HistoryRow {
   raceId: string;

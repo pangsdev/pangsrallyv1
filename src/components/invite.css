@@ -9,10 +9,11 @@
 .inv-code { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; width: 100%; }
 .inv-code code { flex: 1 1 150px; padding: 0.62rem 0.9rem; border-radius: 12px; background: rgba(0, 0, 0, 0.35); border: 1px dashed rgba(127, 211, 255, 0.45); font-family: ui-monospace, Menlo, monospace; font-size: 1.05rem; font-weight: 700; letter-spacing: 0.08em; color: #dff4ff; text-align: center; }
 .inv-code .btn { white-space: nowrap; text-decoration: none; }
-.inv-places { display: flex; gap: 6px; }
-.inv-places span { width: 30px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); }
-.inv-places span.joined { background: rgba(127, 211, 255, 0.45); }
-.inv-places span.raced { background: linear-gradient(90deg, #7fd3ff, #ccff00); }
+.inv-stats { display: flex; gap: 0.6rem; }
+.inv-stats div { display: flex; align-items: baseline; gap: 0.4rem; padding: 0.4rem 0.8rem; border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
+.inv-stats strong { font-size: 1.2rem; color: #7fd3ff; }
+.inv-stats div + div strong { color: #ccff00; }
+.inv-stats span { color: var(--text-muted); font-size: 0.82rem; }
 .inv-road { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; margin: 1.1rem 0 0; padding: 1rem 0 0; border-top: 1px solid var(--border-color); }
 .inv-road li { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; text-align: center; }
 .inv-road strong { font-size: 0.95rem; }

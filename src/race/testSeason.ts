@@ -123,8 +123,8 @@ export interface Streak {
   badge: number;
 }
 
-/** Personal invite links: every Beta racer can bring this many friends into the invite-only season. */
-export const INVITE_PLACES = 5;
+/** Personal invite links have no limit (owner, 16 Dec 2026). The database needs a number of places, so a player's code gets this many. */
+export const PLAYER_INVITE_USES = 1_000_000;
 
 /** Scout badges: friends who joined with your link and ran at least one race. Cosmetic, no points or prizes. */
 export const SCOUT_BADGES = [
