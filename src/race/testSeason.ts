@@ -193,8 +193,8 @@ export function buildTestField(seed: string, wallets: string[], names: Record<st
 }
 
 /** Runs the race to the finish. Same seed + field → same result, in the browser and on the server. */
-export function runTestRace(seed: string, field: RacerInput[], terrain: string): TestRaceResult[] {
-  const sim = new RaceSimulation(seed, field, { distance: DEFAULT_RACE_DISTANCE, terrain });
+export function runTestRace(seed: string, field: RacerInput[], terrain: string, rules = 1): TestRaceResult[] {
+  const sim = new RaceSimulation(seed, field, { distance: DEFAULT_RACE_DISTANCE, terrain, rules });
   sim.start();
   for (let guard = 0; !sim.finished && guard < 200_000; guard++) sim.step(1 / 60);
   return sim.racers.map(r => ({ id: r.id, position: r.position, finishTime: r.finishTime }));

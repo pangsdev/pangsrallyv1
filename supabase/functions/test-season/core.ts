@@ -13,6 +13,7 @@ import {
   type TestRacer, type TestRaceResult,
   streakFor, PLAYER_INVITE_USES, scoutBadgeFor,
 } from './race/testSeason.ts';
+import { SIM_RULES } from './race/simulation.ts';
 import { cupLeave, cupRegister, cupStatus, type CupEntryRow, type CupRow, ensureWeeklyCup } from './cup.ts';
 import { rallyLeave, rallyPlacings, rallyRegister, rallyStatus, type RallyBoardRow, type RallyDayRow, type RallyEntryRow } from './rally.ts';
 
@@ -35,6 +36,8 @@ export interface RaceRow {
   /** Daily Rally races only (rally.ts): which day (YYYY-MM-DD) and room. */
   rally_day?: string | null;
   rally_room?: number | null;
+  /** Race rules version (SIM_RULES in simulation.ts); rows from before migration 019 are 1. */
+  sim?: number | null;
 }
 
 export interface EntryRow {
@@ -448,12 +451,12 @@ async function botRace(deps: Deps, wallet: string, terrain: string) {
   const id = deps.uuid();
   const seed = `bot-${id}`;
   const field = buildTestField(seed, [wallet], await deps.store.getUsernames([wallet]));
-  const results = runTestRace(seed, field, terrain);
+  const results = runTestRace(seed, field, terrain, SIM_RULES);
   const mine = results.find(r => r.id === field.find(f => f.wallet === wallet)?.id);
   if (!mine) throw new Error('player missing from field');
 
   await deps.store.insertRace({
-    id, kind: 'bot', terrain, seed, status: 'finished',
+    id, kind: 'bot', terrain, seed, status: 'finished', sim: SIM_RULES,
     created_at: now.toISOString(), closes_at: null, finished_at: raceEndsAt(now, results), field, results,
   });
   const points = pointsFor(mine.position);
@@ -488,7 +491,7 @@ async function ensureRooms(deps: Deps, terrain: string): Promise<RaceRow[]> {
     const room: RaceRow = {
       // Secret, not derived from the id: the id is public and the race code ships to every browser,
       // so a seed built from it would let anyone work out the result before the start.
-      id: deps.uuid(), kind: 'online', terrain, seed: `online-${deps.randomHex(16)}`, status: 'open',
+      id: deps.uuid(), kind: 'online', terrain, seed: `online-${deps.randomHex(16)}`, status: 'open', sim: SIM_RULES,
       created_at: now.toISOString(), closes_at: null,
       finished_at: null, field: null, results: null,
     };
@@ -599,7 +602,7 @@ async function settleIfDue(deps: Deps, race: RaceRow): Promise<RaceRow> {
 
   const wallets = entries.map(e => e.wallet);
   const field = buildTestField(race.seed, wallets, await deps.store.getUsernames(wallets));
-  const results = runTestRace(race.seed, field, race.terrain);
+  const results = runTestRace(race.seed, field, race.terrain, race.sim ?? 1);
   const won = await deps.store.finishRace(race.id, { field, results, finished_at: raceEndsAt(now, results) });
   if (won) {
     for (const racer of field) {
@@ -853,6 +856,7 @@ async function publicRace(deps: Deps, race: RaceRow, entries: EntryRow[]) {
     finishedAt: race.finished_at,
     // The seed is only revealed once the result is fixed.
     seed: race.status === 'finished' ? race.seed : null,
+    sim: race.sim ?? 1,
     field: race.status === 'finished' ? race.field : null,
     results: race.status === 'finished' ? race.results : null,
     players: race.status === 'finished' && (race.kind === 'cup' || race.kind === 'rally')

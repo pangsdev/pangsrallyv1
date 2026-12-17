@@ -12,6 +12,7 @@ import { Wallet, verifyMessage } from 'ethers';
 import { handle, signInMessage } from '../supabase/functions/test-season/core.ts';
 import { createMemoryStore } from '../supabase/functions/test-season/memoryStore.ts';
 import { createBetaGate } from '../supabase/functions/test-season/beta.ts';
+import { SIM_RULES } from '../supabase/functions/test-season/race/simulation.ts';
 import { runTestRace, scoutBadgeFor, DAILY_RACE_LIMIT, FIELD_SIZE, ROOM_FULL_COUNTDOWN_SECONDS, POINTS_BY_POSITION } from '../supabase/functions/test-season/race/testSeason.ts';
 
 let clock = Date.parse('2026-11-02T12:00:00Z');
@@ -138,8 +139,9 @@ ok('login with a real wallet signature');
     assert.equal(race.field.filter(f => f.wallet).length, 1);
     assert.equal(race.field.filter(f => f.wallet === alice.address.toLowerCase()).length, 1, 'the player is in the field once');
     // The browser replays the race from seed + field: it must land on the same result.
-    const replay = runTestRace(race.seed, race.field, race.terrain);
+    const replay = runTestRace(race.seed, race.field, race.terrain, race.sim ?? 1);
     assert.deepEqual(replay, race.results);
+    assert.equal(race.sim, SIM_RULES, 'new races run on the current rules');
     assert.equal(you.points, POINTS_BY_POSITION[you.position - 1]);
   }
   ok('browser replay of seed + field matches the server result; points match the table');
@@ -228,7 +230,7 @@ const fillRoom = async (roomId, taken = 0) => {
   const race = (await call('online-status', { raceId: roomId })).body.race;
   assert.equal(race.status, 'finished');
   assert.equal(race.field.filter(f => f.wallet).length, FIELD_SIZE, 'ten real players, no bots');
-  assert.deepEqual(runTestRace(race.seed, race.field, race.terrain), race.results);
+  assert.deepEqual(runTestRace(race.seed, race.field, race.terrain, race.sim ?? 1), race.results);
   for (const p of race.players) assert.equal(p.points, POINTS_BY_POSITION[p.position - 1]);
   const charged = (await call('me', {}, tokens[1])).body;
   assert.equal(charged.racesToday, 1, 'the race counts on the day it ran');
@@ -418,7 +420,7 @@ const fillRoom = async (roomId, taken = 0) => {
   for (let i = 0; i < N; i++) {
     const seed = `fair-${i}`;
     const field = buildTestField(seed, ['0x' + 'a'.repeat(40)]);
-    const res = runTestRace(seed, field, 'Forest');
+    const res = runTestRace(seed, field, 'Forest', SIM_RULES);
     const winner = res.find(r => r.position === 1);
     if (field[field.findIndex(f => f.id === winner.id)].wallet) playerWins++;
     lanes[field.findIndex(f => f.wallet)]++;
@@ -660,7 +662,7 @@ const fillRoom = async (roomId, taken = 0) => {
       expected.set(racer.wallet, expected.get(racer.wallet) + POINTS_BY_POSITION[pos - 1]);
     }
     assert.equal(race.kind, 'cup');
-    assert.deepEqual(runTestRace(race.seed, race.field, race.terrain).map(r => r.position), race.results.map(r => r.position), 'replays match');
+    assert.deepEqual(runTestRace(race.seed, race.field, race.terrain, race.sim ?? 1).map(r => r.position), race.results.map(r => r.position), 'replays match');
   }
   for (const row of cup.standings) assert.equal(row.total, expected.get(row.wallet));
   for (let i = 1; i < cup.standings.length; i++) assert.ok(cup.standings[i - 1].total >= cup.standings[i].total);

@@ -9,6 +9,7 @@
  * keeps one race per room. Days resolve lazily: the first request after the start runs them.
  */
 import { buildTestField, pointsFor, runTestRace, shortWallet, type TestRaceResult } from './race/testSeason.ts';
+import { SIM_RULES } from './race/simulation.ts';
 import { HttpError, raceEndsAt, raceOver, requireBeta, requireWallet, type Deps, type RaceRow } from './core.ts';
 import { drawRooms } from './cup.ts';
 
@@ -88,10 +89,10 @@ export async function settleRally(deps: Deps, day: string): Promise<RaceRow[]> {
     if (done.has(i + 1)) continue;
     const seed = `rally-${(await deps.sha256Hex(`${secret}:${day}:${i + 1}`)).slice(0, 32)}`;
     const field = buildTestField(seed, rooms[i], names);
-    const results = runTestRace(seed, field, RALLY_TERRAIN);
+    const results = runTestRace(seed, field, RALLY_TERRAIN, SIM_RULES);
     boards.delete(deps.store);
     await deps.store.insertRallyRace({
-      id: deps.uuid(), kind: 'rally', terrain: RALLY_TERRAIN, seed, status: 'finished',
+      id: deps.uuid(), kind: 'rally', terrain: RALLY_TERRAIN, seed, status: 'finished', sim: SIM_RULES,
       created_at: now.toISOString(), closes_at: new Date(rallyStart(deps, day)).toISOString(),
       finished_at: raceEndsAt(now, results), field, results,
       rally_day: day, rally_room: i + 1,

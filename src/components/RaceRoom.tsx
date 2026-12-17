@@ -101,7 +101,7 @@ export default function RaceRoom({ categoryInfo, title, playerWallet, loadRace, 
         const { race } = next;
         if (race.status !== 'finished' || !race.seed || !race.field) throw new Error('This race has not started yet.');
         const inputs = race.field.map(r => ({ ...r, isPlayer: !!playerWallet && r.wallet === playerWallet }));
-        const s = new RaceSimulation(race.seed, inputs, { distance: DEFAULT_RACE_DISTANCE, terrain: race.terrain });
+        const s = new RaceSimulation(race.seed, inputs, { distance: DEFAULT_RACE_DISTANCE, terrain: race.terrain, rules: race.sim ?? 1 });
         simRef.current = s;
         setLoaded(next);
         setSim(s);

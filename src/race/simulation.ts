@@ -59,8 +59,10 @@ export interface RacerSim extends RacerInput {
   _events: Event[];
   /** final-stretch speed retention, 0.9–1.0 */
   _enduranceFactor: number;
-  /** seconds of open-pose sprinting before curling */
+  /** seconds of open-pose sprinting before curling (rules 1) */
   _curlAt: number;
+  /** metres of open-pose running before curling (rules 2) */
+  _curlDist: number;
 }
 
 export interface SimulationOptions {
@@ -69,7 +71,16 @@ export interface SimulationOptions {
   terrain: string;
   /** fixed physics step, seconds */
   fixedDt?: number;
+  /**
+   * Race rules version. 1: curl after 2.4-3.6 s of running (every race before
+   * Dec 2026). 2: run 100-150 m in the open pose, then curl. Stored on each race
+   * so old replays keep their result. Default 1.
+   */
+  rules?: number;
 }
+
+/** Rules every new race uses. Old races replay with the version stored on them. */
+export const SIM_RULES = 2;
 
 export const DEFAULT_RACE_DISTANCE = 400;
 const FIXED_DT = 1 / 60;
@@ -79,6 +90,9 @@ const CURL_DURATION = 0.45;
 /** minimum seconds spent sprinting in the open pose before curling (high Burst → sooner) */
 const MIN_RUN_TIME = 2.4;
 const RUN_TIME_SPREAD = 1.2;
+/** rules 2: metres of running before curling (high Burst → sooner) */
+const MIN_RUN_DIST = 100;
+const RUN_DIST_SPREAD = 50;
 
 /** Maps a 0–100 trait to an "effective" 50–80 band so weak NFTs still compete. */
 export function effectiveStat(v: number): number {
@@ -91,6 +105,7 @@ export class RaceSimulation {
   readonly totalDistance: number;
   readonly terrain: string;
   readonly fixedDt: number;
+  readonly rules: number;
   /** simulated race clock; negative while idle */
   time = 0;
   started = false;
@@ -102,6 +117,7 @@ export class RaceSimulation {
     this.totalDistance = opts.distance;
     this.terrain = opts.terrain;
     this.fixedDt = opts.fixedDt ?? FIXED_DT;
+    this.rules = opts.rules ?? 1;
     const rng = seedrandom(seed);
 
     this.racers = inputs.map((input, i) => {
@@ -134,6 +150,16 @@ export class RaceSimulation {
       if (rng() < stumbleChance) {
         events.push({ t: 4 + rng() * 14, duration: 0.7 + rng() * 0.4, mult: 0.7 });
       }
+      // Rules 2: 1-2 sudden dashes during the long open-pose run, so racers pass each other
+      // before they curl. Own random stream: the draws above (and rules 1) stay as they were.
+      if (this.rules >= 2) {
+        const dash = seedrandom(`${seed}:dash:${i}`);
+        const dashes = 1 + (dash() < 0.6 ? 1 : 0);
+        for (let d = 0; d < dashes; d++) {
+          const from = d === 0 ? 0.8 : 4.8;
+          events.push({ t: from + dash() * 3.6, duration: 0.8 + dash() * 0.6, mult: 1.2 + dash() * 0.15 });
+        }
+      }
 
       return {
         ...input,
@@ -153,7 +179,11 @@ export class RaceSimulation {
         _form: form,
         _events: events,
         _enduranceFactor: 0.9 + ((en - 50) / 30) * 0.1,
-        _curlAt: MIN_RUN_TIME + (1 - (bu - 50) / 30) * RUN_TIME_SPREAD * 0.5 + rng() * 0.5,
+        // One draw for both rules, so the random sequence (and rules 1 results) stay as they were
+        ...((u: number) => ({
+          _curlAt: MIN_RUN_TIME + (1 - (bu - 50) / 30) * RUN_TIME_SPREAD * 0.5 + u * 0.5,
+          _curlDist: MIN_RUN_DIST + (1 - (bu - 50) / 30) * RUN_DIST_SPREAD * 0.5 + u * RUN_DIST_SPREAD * 0.5,
+        }))(rng()),
       };
     });
   }
@@ -239,7 +269,9 @@ export class RaceSimulation {
       const target = r.maxSpeed * r.formMult;
 
       // Running pangolins are slower than rolling ones; curl once fast enough
-      const rollCap = r.phase === 'running' || r.phase === 'curling' ? r.maxSpeed * 0.7 : Infinity;
+      // Rules 2: the running pace follows form, dashes and stumbles too, so the run is a race of its own
+      const runPace = this.rules >= 2 ? r.formMult : 1;
+      const rollCap = r.phase === 'running' || r.phase === 'curling' ? r.maxSpeed * 0.7 * runPace : Infinity;
       const effectiveTarget = Math.min(target, rollCap);
 
       // Exponential approach – frame-rate independent by construction (fixed dt anyway)
@@ -248,7 +280,8 @@ export class RaceSimulation {
 
       r.distance += r.speed * dt;
 
-      if (r.phase === 'running' && r.phaseTime >= r._curlAt && r.speed >= r.maxSpeed * ROLL_THRESHOLD) {
+      const runDone = this.rules >= 2 ? r.distance >= r._curlDist : r.phaseTime >= r._curlAt;
+      if (r.phase === 'running' && runDone && r.speed >= r.maxSpeed * ROLL_THRESHOLD) {
         this.setPhase(r, 'curling');
       } else if (r.phase === 'curling' && r.phaseTime >= CURL_DURATION) {
         this.setPhase(r, 'rolling');

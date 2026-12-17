@@ -25,6 +25,8 @@ export interface PixiRaceTrackProps {
   snapshotRef?: React.MutableRefObject<(() => HTMLCanvasElement | null) | null>;
   style?: React.CSSProperties;
   className?: string;
+  /** hide the name tags beside the racers (promo footage) */
+  hideTags?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -193,8 +195,9 @@ interface RacerView {
 /* ------------------------------------------------------------------ */
 /* Component                                                           */
 /* ------------------------------------------------------------------ */
-export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneReady, onReady, snapshotRef, style, className }: PixiRaceTrackProps) {
+export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneReady, onReady, snapshotRef, style, className, hideTags }: PixiRaceTrackProps) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const hideTagsRef = useRef(hideTags);
   const runningRef = useRef(running);
   const onTickRef = useRef(onTick);
   const onSceneReadyRef = useRef(onSceneReady);
@@ -814,19 +817,7 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
           racerLayer.addChild(door);
           gateParts.push(door);
           gateDoors.push({ node: door, lane: i });
-          // number plate on the front post
-          const plate = new Container();
-          const pg = new Graphics();
-          const ps = Math.round(h * 0.42);
-          pg.roundRect(0, 0, ps, ps, 4).fill(0xffffff);
-          pg.roundRect(0, 0, ps, ps, 4).stroke({ color: 0x14122a, width: 1.5 });
-          const pt = new Text({ text: String(i + 1), style: { fontFamily: 'Outfit, Inter, sans-serif', fontSize: Math.round(ps * 0.72), fontWeight: '900', fill: 0x14122a } });
-          pt.anchor.set(0.5); pt.resolution = 2; pt.x = ps / 2; pt.y = ps / 2;
-          plate.addChild(pg, pt);
-          plate.x = front + 5; plate.y = laneTops[i] + h * 0.12;
-          plate.zIndex = i + 0.46;
-          racerLayer.addChild(plate);
-          gateParts.push(plate);
+          // no number plate: the lane numbers are painted on the course just ahead
         }
         if (gateOpenAt >= 0) for (const d of gateDoors) d.node.visible = false;
       };
@@ -1157,6 +1148,7 @@ export default function PixiRaceTrack({ sim, running, terrain, onTick, onSceneRe
           tagText.x = 24;
           tag.addChild(tagBg, posBadge, posText, tagText);
           tag.x = -w;
+          tag.visible = !hideTagsRef.current;
           root.addChild(tag);
 
           racerLayer.addChild(root);

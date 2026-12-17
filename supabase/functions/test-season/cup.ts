@@ -14,6 +14,7 @@ import {
   FIELD_SIZE, buildTestField, pointsFor, runTestRace, shortWallet,
   type TestRacer, type TestRaceResult,
 } from './race/testSeason.ts';
+import { SIM_RULES } from './race/simulation.ts';
 import { HttpError, raceEndsAt, raceOver, requireBeta, requireWallet, type Deps, type RaceRow } from './core.ts';
 import { rallyBoard, weekStartDay } from './rally.ts';
 
@@ -286,10 +287,10 @@ export async function settleCup(deps: Deps, cup: CupRow): Promise<RaceRow[]> {
       if (done.has(i + 1)) continue;
       const seed = await roomSeed(deps, cup.seed_secret, round, i + 1);
       const field = buildTestField(seed, rooms[i], names);
-      const results = runTestRace(seed, field, cup.terrain);
+      const results = runTestRace(seed, field, cup.terrain, SIM_RULES);
       // A parallel request may have run this room a moment ago; the unique index keeps one.
       await deps.store.insertCupRace({
-        id: deps.uuid(), kind: 'cup', terrain: cup.terrain, seed, status: 'finished',
+        id: deps.uuid(), kind: 'cup', terrain: cup.terrain, seed, status: 'finished', sim: SIM_RULES,
         created_at: now.toISOString(), closes_at: new Date(times[round - 1]).toISOString(),
         finished_at: raceEndsAt(now, results), field, results,
         cup_id: cup.id, cup_round: round, cup_room: i + 1,

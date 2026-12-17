@@ -71,6 +71,8 @@ export interface PublicRace {
   closesAt: string | null;
   finishedAt: string | null;
   seed: string | null;
+  /** Race rules version: replays must run with the rules the race ran with. */
+  sim?: number;
   field: TestRacer[] | null;
   results: TestRaceResult[] | null;
   players: RacePlayer[];
