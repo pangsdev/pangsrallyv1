@@ -145,20 +145,29 @@ export const SEASON_BADGE_NAME = 'Early Pangolin';
 const DAY_MS = 86_400_000;
 const dayNumber = (day: string) => Math.floor(Date.parse(`${day.slice(0, 10)}T00:00:00Z`) / DAY_MS);
 
+/**
+ * UTC days the game server was down (database outage 22-25 Dec 2026): missing one never breaks a
+ * streak, but only days a racer actually raced add to it.
+ */
+export const STREAK_GRACE_DAYS = ['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25'];
+
 /** The streak from the UTC days (YYYY-MM-DD) a wallet raced on. A day counts once, however many races it had. */
 export function streakFor(days: string[], today: string): Streak {
   const raced = new Set(days.map(dayNumber));
+  const grace = new Set(STREAK_GRACE_DAYS.map(dayNumber));
   const now = dayNumber(today);
   const ordered = [...raced].sort((a, b) => a - b);
   let best = 0;
   let run = 0;
-  ordered.forEach((d, i) => {
-    run = i > 0 && d === ordered[i - 1] + 1 ? run + 1 : 1;
-    best = Math.max(best, run);
-  });
+  if (ordered.length) {
+    for (let d = ordered[0]; d <= ordered[ordered.length - 1]; d++) {
+      if (raced.has(d)) best = Math.max(best, ++run);
+      else if (!grace.has(d)) run = 0;
+    }
+  }
   const ranToday = raced.has(now);
   let current = 0;
-  for (let d = ranToday ? now : now - 1; raced.has(d); d--) current++;
+  for (let d = ranToday ? now : now - 1; raced.has(d) || grace.has(d); d--) if (raced.has(d)) current++;
   const badge = STREAK_BADGES.reduce((top, b) => (best >= b.days ? b.days : top), 0);
   return { current, best, ranToday, week: Array.from({ length: 7 }, (_, i) => raced.has(now - 6 + i)), badge };
 }

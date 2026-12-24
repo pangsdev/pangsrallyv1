@@ -86,6 +86,10 @@ export interface PredictionBoardRow {
 export interface Store {
   getSessionWallet(tokenHash: string, now: Date): Promise<string | null>;
   createSession(tokenHash: string, wallet: string, expiresAt: Date): Promise<void>;
+  /** Sessions this wallet opened since `since` (sign-in limit). */
+  sessionsSince(wallet: string, since: Date): Promise<number>;
+  /** Drops all but the wallet's newest `keep` sessions. */
+  trimSessions(wallet: string, keep: number): Promise<void>;
   upsertPlayer(wallet: string, now: Date): Promise<void>;
   playerExists(wallet: string): Promise<boolean>;
   /** Registers a new wallet and takes one place on the code, atomically. */
@@ -243,6 +247,10 @@ export interface Reply {
 
 const SIGN_IN_MAX_AGE_MS = 10 * 60 * 1000;
 const SESSION_DAYS = 30;
+/** Sessions a wallet keeps (devices signed in at once), and sign-ins allowed per hour. Scripted
+ *  wallets signed in every ~10 minutes and filled test_sessions with 1.4M rows (Dec 2026). */
+const SESSIONS_KEPT = 5;
+const SIGN_INS_PER_HOUR = 5;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
 export { signInMessage };
@@ -328,9 +336,13 @@ async function login(deps: Deps, body: Record<string, unknown>) {
       throw new HttpError(403, 'invite_invalid', 'This invite code is not valid or has no places left.');
     }
   }
+  if (!deps.unlimitedWallets.has(wallet) && await deps.store.sessionsSince(wallet, new Date(now.getTime() - 3_600_000)) >= SIGN_INS_PER_HOUR) {
+    throw new HttpError(429, 'sign_in_limit', 'Too many sign-ins from this wallet. Please wait an hour and try again.');
+  }
   await deps.store.upsertPlayer(wallet, now);
   const token = deps.randomHex(32);
   await deps.store.createSession(await deps.sha256Hex(token), wallet, new Date(now.getTime() + SESSION_DAYS * 86_400_000));
+  await deps.store.trimSessions(wallet, SESSIONS_KEPT);
   return { token, ...(await me(deps, wallet)) };
 }
 

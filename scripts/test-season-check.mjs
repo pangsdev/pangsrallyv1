@@ -391,6 +391,14 @@ const fillRoom = async (roomId, taken = 0) => {
   assert.deepEqual(streakFor(['2026-11-10', '2026-11-08'], '2026-11-10').week, [false, false, false, false, true, false, true]);
   ok('streaks cross month ends, and the week strip ends on today');
 
+  // The 22-25 Dec 2026 outage: missing those days keeps the streak, they add nothing on their own.
+  assert.equal(streakFor(['2026-12-19', '2026-12-20', '2026-12-21'], '2026-12-25').current, 3);
+  assert.equal(streakFor(['2026-12-20', '2026-12-21', '2026-12-23', '2026-12-26'], '2026-12-26').current, 4);
+  assert.equal(streakFor(['2026-12-20', '2026-12-21', '2026-12-26', '2026-12-27'], '2026-12-27').best, 4);
+  assert.equal(streakFor(['2026-12-21'], '2026-12-27').current, 0, 'a normal missed day still breaks it');
+  assert.equal(streakFor([], '2026-12-24').current, 0, 'outage days alone are no streak');
+  ok('outage days never break a streak and add nothing by themselves');
+
   const me = (await call('me', {}, aliceToken)).body;
   assert.equal(me.streak.ranToday, true);
   assert.ok(me.streak.current >= 1, 'she raced today');
@@ -872,6 +880,26 @@ const fillRoom = async (roomId, taken = 0) => {
   assert.equal((await call('cup-weekly')).body.status, 'scheduled');
   deps.weeklyCup = false;
   ok('weekly Cup: scheduled once for Monday 20:00 UTC, 300 seats, the week\'s top rally racers keep theirs');
+}
+
+// --- sign-in limit (scripted wallets filled test_sessions with 1.4M rows, Dec 2026) -----------
+{
+  const saved = clock;
+  const racer = Wallet.createRandom();
+  const tokens = [];
+  for (let i = 0; i < 5; i++) tokens.push(await signIn(racer));
+  const message = signInMessage(racer.address, new Date(clock).toISOString());
+  const sixth = await call('login', { address: racer.address, message, signature: await racer.signMessage(message) });
+  assert.equal(sixth.status, 429);
+  assert.equal(sixth.body.error, 'sign_in_limit');
+  assert.ok((await call('me', {}, tokens[0])).status === 200, 'refused sign-ins leave the sessions alone');
+  clock += 61 * 60_000;
+  tokens.push(await signIn(racer));
+  assert.equal((await call('me', {}, tokens[0])).status, 401, 'the oldest session is dropped');
+  for (const t of tokens.slice(1)) assert.equal((await call('me', {}, t)).status, 200, 'the newest five still work');
+  for (let i = 0; i < 7; i++) assert.equal((await signIn(owner)) && true, true, 'the owner and testers have no limit');
+  clock = saved;
+  ok('five sign-ins an hour per wallet; a wallet keeps its newest five sessions');
 }
 
 console.log(`\n${checks} checks passed.`);

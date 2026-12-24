@@ -15,7 +15,8 @@ export function createMemoryStore(invites: Record<string, number> = {}): Store {
   /** wallet → the code it joined with */
   const joinedWith = new Map<string, string>();
   const betaMinted = new Set<string>();
-  const sessions = new Map<string, { wallet: string; expiresAt: number }>();
+  const sessions = new Map<string, { wallet: string; expiresAt: number; created: number }>();
+  let sessionClock = 0;
   const players = new Map<string, { created: string; lastSeen: string }>();
   const usernames = new Map<string, string>();
   const races = new Map<string, RaceRow>();
@@ -35,7 +36,19 @@ export function createMemoryStore(invites: Record<string, number> = {}): Store {
       return s && s.expiresAt > now.getTime() ? s.wallet : null;
     },
     async createSession(tokenHash, wallet, expiresAt) {
-      sessions.set(tokenHash, { wallet, expiresAt: expiresAt.getTime() });
+      // Strictly increasing, so sessions opened in the same millisecond still trim in order.
+      sessionClock = Math.max(sessionClock + 1, Date.now());
+      sessions.set(tokenHash, { wallet, expiresAt: expiresAt.getTime(), created: sessionClock });
+    },
+    async sessionsSince(wallet, since) {
+      // Tests run on a fake clock: count by the session's 30-day expiry instead of the real time.
+      let n = 0;
+      for (const s of sessions.values()) if (s.wallet === wallet && s.expiresAt - 30 * 86_400_000 >= since.getTime()) n++;
+      return n;
+    },
+    async trimSessions(wallet, keep) {
+      const mine = [...sessions.entries()].filter(([, s]) => s.wallet === wallet).sort((a, b) => b[1].created - a[1].created);
+      for (const [hash] of mine.slice(keep)) sessions.delete(hash);
     },
     async upsertPlayer(wallet, now) {
       const p = players.get(wallet);

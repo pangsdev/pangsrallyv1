@@ -22,6 +22,17 @@ export function createSupabaseStore(db: SupabaseClient): Store {
     async createSession(tokenHash, wallet, expiresAt) {
       must(await db.from('test_sessions').insert({ token_hash: tokenHash, wallet, expires_at: expiresAt.toISOString() }));
     },
+    async sessionsSince(wallet, since) {
+      const { count, error } = await db.from('test_sessions').select('token_hash', { count: 'exact', head: true })
+        .eq('wallet', wallet).gte('created_at', since.toISOString());
+      if (error) throw new Error(error.message);
+      return count ?? 0;
+    },
+    async trimSessions(wallet, keep) {
+      const old = must(await db.from('test_sessions').select('token_hash').eq('wallet', wallet)
+        .order('created_at', { ascending: false }).range(keep, keep + 999)) as { token_hash: string }[];
+      if (old.length) must(await db.from('test_sessions').delete().in('token_hash', old.map(r => r.token_hash)));
+    },
     async upsertPlayer(wallet, now) {
       must(await db.from('test_players').upsert({ wallet, last_seen: now.toISOString() }, { onConflict: 'wallet' }));
     },
@@ -254,28 +265,28 @@ export function createSupabaseStore(db: SupabaseClient): Store {
       must(await db.from('test_race_entries').update({ position, points }).eq('race_id', raceId).eq('wallet', wallet));
     },
     async leaderboard(limit) {
-      const rows = must(await db.from('test_leaderboard').select('*')
+      const rows = must(await db.from('test_leaderboard_snap').select('*')
         .order('points', { ascending: false }).order('wins', { ascending: false }).limit(Math.max(limit, 1))) as LeaderRow[];
       return sortLeaderboard(rows).slice(0, limit);
     },
     async leaderboardSize() {
-      const { count, error } = await db.from('test_leaderboard').select('wallet', { count: 'exact', head: true }).gt('races', 0);
+      const { count, error } = await db.from('test_leaderboard_snap').select('wallet', { count: 'exact', head: true }).gt('races', 0);
       if (error) throw new Error(error.message);
       return count ?? 0;
     },
     async leaderboardPage(offset, limit) {
-      return must(await db.from('test_leaderboard').select('*').gt('races', 0)
+      return must(await db.from('test_leaderboard_snap').select('*').gt('races', 0)
         .order('points', { ascending: false }).order('wins', { ascending: false }).order('last_race', { ascending: true, nullsFirst: false })
         .order('wallet', { ascending: true })
         .range(offset, offset + Math.max(limit, 1) - 1)) as LeaderRow[];
     },
     async leaderboardRank(wallet) {
-      const row = must(await db.from('test_leaderboard').select('*').eq('wallet', wallet).gt('races', 0).maybeSingle()) as LeaderRow | null;
+      const row = must(await db.from('test_leaderboard_snap').select('*').eq('wallet', wallet).gt('races', 0).maybeSingle()) as LeaderRow | null;
       if (!row) return null;
       // Ahead of this racer: more points, or as many with more wins, or as many of both and there first.
       const ahead = [`points.gt.${row.points}`, `and(points.eq.${row.points},wins.gt.${row.wins})`];
       if (row.last_race) ahead.push(`and(points.eq.${row.points},wins.eq.${row.wins},last_race.lt."${row.last_race}")`);
-      const { count, error } = await db.from('test_leaderboard').select('wallet', { count: 'exact', head: true }).gt('races', 0).or(ahead.join(','));
+      const { count, error } = await db.from('test_leaderboard_snap').select('wallet', { count: 'exact', head: true }).gt('races', 0).or(ahead.join(','));
       if (error) throw new Error(error.message);
       return { row, rank: (count ?? 0) + 1 };
     },
